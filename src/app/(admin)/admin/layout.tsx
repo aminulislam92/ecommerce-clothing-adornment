@@ -9,6 +9,8 @@ import { LogoutButton } from "@/components/auth/logout-button";
 const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin", label: "ড্যাশবোর্ড", permission: "dashboard:view" },
   { href: "/admin/products", label: "পণ্য", permission: "products:view" },
+  { href: "/admin/categories", label: "ক্যাটাগরি", permission: "products:edit" },
+  { href: "/admin/brands", label: "ব্র্যান্ড", permission: "products:edit" },
   { href: "/admin/orders", label: "অর্ডার", permission: "orders:view" },
   { href: "/admin/customers", label: "কাস্টমার", permission: "customers:view" },
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },

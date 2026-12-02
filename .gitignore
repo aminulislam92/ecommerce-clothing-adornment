@@ -48,3 +48,6 @@ next-env.d.ts
 # logs
 install.log
 deps.log
+
+# অ্যাডমিন থেকে আপলোড করা ছবি (সার্ভারে থাকে, git-এ নয়)
+/uploads

@@ -37,11 +37,11 @@
 | --- | --- | --- | --- | --- |
 | `/admin` | ড্যাশবোর্ড | `dashboard:view` | ৪ | ✅ (প্লেসহোল্ডার) |
 | `/admin/no-access` | অনুমতি নেই | 🛠️ | ১ | ✅ |
-| `/admin/products` | পণ্য তালিকা | `products:view` | ২ | ⏳ |
-| `/admin/products/new` | নতুন পণ্য | `products:edit` | ২ | ⏳ |
-| `/admin/products/[id]` | পণ্য এডিট | `products:edit` | ২ | ⏳ |
-| `/admin/categories` | ক্যাটাগরি | `products:edit` | ২ | ⏳ |
-| `/admin/brands` | ব্র্যান্ড | `products:edit` | ২ | ⏳ |
+| `/admin/products` | পণ্য তালিকা (`?q=&category=&status=&page=`) | `products:view` | ২ | ✅ |
+| `/admin/products/new` | নতুন পণ্য | `products:edit` | ২ | ✅ |
+| `/admin/products/[id]` | পণ্য এডিট | `products:edit` | ২ | ✅ |
+| `/admin/categories` | ক্যাটাগরি | `products:edit` | ২ | ✅ |
+| `/admin/brands` | ব্র্যান্ড | `products:edit` | ২ | ✅ |
 | `/admin/orders` | অর্ডার তালিকা (`?status=&q=&from=&to=`) | `orders:view` | ৪ | ⏳ |
 | `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৪ | ⏳ |
 | `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ⏳ |
@@ -65,7 +65,8 @@
 | POST | `/api/payment/sslcommerz/ipn` | SSLCommerz সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
 | POST | `/api/payment/spg/return` | SPG থেকে ব্রাউজার ফেরত (`Mode`, `Token`) | ৩ | ⏳ |
 | POST | `/api/payment/spg/ipn` | SPG সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
-| POST | `/api/upload` | পণ্যের ছবি আপলোড (স্টাফ) | ২ | ⏳ |
+| POST | `/api/upload` | ছবি আপলোড (`products:edit`) → `{ url }` | ২ | ✅ |
+| GET | `/uploads/[...path]` | আপলোড করা ছবি সার্ভ (১ বছর ক্যাশ) | ২ | ✅ |
 | POST | `/api/webhooks/courier` | কুরিয়ার স্ট্যাটাস আপডেট | ৬ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |
 
@@ -79,8 +80,8 @@
 | `cart.ts` | `addToCart`, `updateCartItem`, `removeCartItem`, `mergeGuestCart` | 🌐 | ⏳ |
 | `checkout.ts` | `placeOrder` (দাম সার্ভারে হিসাব, স্টক কমানো ট্রানজ্যাকশনে), `applyCoupon` | 🌐 | ⏳ |
 | `account.ts` | `updateProfile`, `saveAddress`, `toggleWishlist` | 👤 | ⏳ |
-| `admin/products.ts` | `createProduct`, `updateProduct`, `deleteProduct` | `products:edit` | ⏳ |
-| `admin/categories.ts` | ক্যাটাগরি/ব্র্যান্ড CRUD | `products:edit` | ⏳ |
+| `admin/products.ts` | `saveProduct`, `setProductFlag`, `deleteProduct` (অর্ডার থাকলে নিষ্ক্রিয়) | `products:edit` | ✅ |
+| `admin/categories.ts` | `saveCategory`, `deleteCategory`, `saveBrand`, `deleteBrand` | `products:edit` | ✅ |
 | `admin/orders.ts` | `updateOrderStatus`, `bookCourier` | `orders:update` | ⏳ |
 | `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
 | `admin/coupons.ts` | কুপন CRUD | `coupons:manage` | ⏳ |

@@ -64,6 +64,7 @@ npm run build        # কাজ শেষে অবশ্যই পাস ক�
 - অর্ডারের দাম/মোট **সবসময় সার্ভারে DB থেকে আবার হিসাব**; ক্লায়েন্টের পাঠানো দাম বিশ্বাস করবেন না।
 - পেমেন্ট "PAID" হবে শুধু গেটওয়ের সার্ভার-সাইড যাচাই API-র পর (SSLCommerz: Validation API — `docs/sslcommerz.md`; SPG: TransactionVerificationWithToken / IPNCheck — `docs/spg.md`)।
 - redirect URL ইউজার থেকে এলে `safeCallbackUrl()` ব্যবহার করুন।
+- ফাইল আপলোড শুধু `src/lib/uploads.ts` দিয়ে (ম্যাজিক বাইট যাচাই, ২ MB সীমা, WebP)। ছবি `public/`-এ নয়, `uploads/`-এ; সার্ভ হয় `/uploads/...` রুট দিয়ে।
 - `.env` কখনো commit নয়; নতুন env যোগ করলে `.env.example`-এ খালি মানসহ যোগ করুন।
 
 ### টাকা ও ডাটা
@@ -75,7 +76,9 @@ npm run build        # কাজ শেষে অবশ্যই পাস ক�
 ### কোড স্টাইল
 - UI-র সব লেখা **বাংলায়**; কোড, ভেরিয়েবল, কমিট মেসেজ ইংরেজিতে। কোড কমেন্ট বাংলায় চলবে।
 - ডাটা লেখা: **Server Actions** (`src/actions/<domain>.ts`, `"use server"`)। API route শুধু বাইরের কলব্যাকের জন্য (পেমেন্ট, webhook)।
-- ফর্ম: `useActionState` + Server Action, এরর `FormState` আকারে ফেরত (`src/actions/auth.ts` উদাহরণ)।
+- ফর্ম: সাধারণ ফর্মে `useActionState` + Server Action (`src/actions/auth.ts`); জটিল ফর্মে React Hook Form → Server Action, ফল `ActionResult` (`src/lib/action-result.ts`, উদাহরণ `product-form.tsx`)।
+- অ্যাডমিন তালিকা: পেজ sync, ভেতরে `<Suspense>` → async কম্পোনেন্ট যেটি `requirePermission` ও `searchParams` await করে (`admin/products/page.tsx`)।
+- ক্যাটালগ বদলালে `updateTag("catalog")` — স্টোরফ্রন্টের `"use cache"` ডাটা এই ট্যাগে।
 - shadcn Button-এ লিংক: `<Button nativeButton={false} render={<Link href="..." />}>`।
 - নতুন shadcn কম্পোনেন্ট: `npx shadcn@latest add <name>` — `src/components/ui/` হাতে বদলাবেন না।
 - ফাইলের নাম kebab-case, কম্পোনেন্ট PascalCase।

@@ -51,6 +51,7 @@ cPanel → **Setup Node.js App** → **Create Application**:
 | `SPG_BASE_URL`, `SPG_TOKEN`, `SPG_CREDIT_ACCOUNT_NO`, `SPG_IS_LIVE` | `docs/spg.md` দেখুন |
 | `DEMO_MODE` | ডেমোতে `true`, ক্লায়েন্টে `false` |
 | `HOSTNAME` | `0.0.0.0` |
+| `UPLOAD_DIR` | খালি রাখুন (ডিফল্ট: অ্যাপ ফোল্ডারের `uploads/`) |
 
 তৈরির পর পেজের উপরে virtualenv activate কমান্ড দেখাবে — সেখান থেকে পাথটি নোট করুন (deploy.yml-এ লাগে)।
 
@@ -128,7 +129,7 @@ npx -y tsx prisma/seed.ts
 
 - cPanel → **Backup** → দৈনিক স্বয়ংক্রিয় ব্যাকআপ চালু।
 - সাপ্তাহিক: `pg_dump -Fc "$DATABASE_URL" > backup-$(date +%F).dump` → নিজের কম্পিউটারে ডাউনলোড।
-- `public/uploads/` (পণ্যের ছবি) deploy.yml-এ rsync `--delete` থেকে বাদ দেওয়া আছে, কিন্তু cPanel ব্যাকআপে এটি অবশ্যই রাখুন।
+- `uploads/` (অ্যাপ ফোল্ডারে, পণ্যের ছবি) deploy.yml-এ rsync `--delete` থেকে বাদ দেওয়া আছে, কিন্তু cPanel ব্যাকআপে এটি অবশ্যই রাখুন। এটি `public/`-এ নয় — প্রোডাকশনে বিল্ডের পরে `public/`-এ যোগ হওয়া ফাইল সার্ভ হয় না; ছবি সার্ভ করে `/uploads/[...path]` রুট।
 
 ## ৮. নতুন ক্লায়েন্ট অনবোর্ডিং
 
