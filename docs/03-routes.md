@@ -63,11 +63,13 @@
 | POST | `/api/payment/sslcommerz/fail` | পেমেন্ট ব্যর্থ | ৩ | ⏳ |
 | POST | `/api/payment/sslcommerz/cancel` | কাস্টমার বাতিল করেছে | ৩ | ⏳ |
 | POST | `/api/payment/sslcommerz/ipn` | SSLCommerz সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
+| POST | `/api/payment/spg/return` | SPG থেকে ব্রাউজার ফেরত (`Mode`, `Token`) | ৩ | ⏳ |
+| POST | `/api/payment/spg/ipn` | SPG সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
 | POST | `/api/upload` | পণ্যের ছবি আপলোড (স্টাফ) | ২ | ⏳ |
 | POST | `/api/webhooks/courier` | কুরিয়ার স্ট্যাটাস আপডেট | ৬ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |
 
-পেমেন্টের ৪টি রুটের বিস্তারিত: `docs/spg.md`।
+পেমেন্ট রুটের বিস্তারিত: SSLCommerz — `docs/sslcommerz.md`, সোনালী SPG — `docs/spg.md`।
 
 ## Server Actions — `src/actions/`
 

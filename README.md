@@ -14,7 +14,8 @@
 | [docs/03-routes.md](docs/03-routes.md) | সব পেজ, API ও Server Action — প্রবেশাধিকারসহ |
 | [docs/04-tasks.md](docs/04-tasks.md) | ফেজভিত্তিক টাস্ক ও রোডম্যাপ (চেকলিস্ট) |
 | [docs/deploy.md](docs/deploy.md) | cPanel + GitHub Actions ডেপ্লয়, সমস্যা সমাধান, রোলব্যাক |
-| [docs/spg.md](docs/spg.md) | SSLCommerz পেমেন্ট গেটওয়ে ইন্টিগ্রেশন |
+| [docs/sslcommerz.md](docs/sslcommerz.md) | SSLCommerz পেমেন্ট গেটওয়ে ইন্টিগ্রেশন |
+| [docs/spg.md](docs/spg.md) | সোনালী ব্যাংক পেমেন্ট গেটওয়ে (SPG) ইন্টিগ্রেশন |
 
 ## লোকালি চালানো (Windows)
 

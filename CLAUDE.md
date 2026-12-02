@@ -14,7 +14,8 @@
 | `docs/03-routes.md` | নতুন পেজ, API বা Server Action যোগের আগে |
 | `docs/04-tasks.md` | কোন টাস্ক চলছে/বাকি — কাজ শেষে টিক দিন |
 | `docs/deploy.md` | ডেপ্লয় বা CI/CD বদলাতে |
-| `docs/spg.md` | পেমেন্ট (SSLCommerz) নিয়ে কাজ করতে |
+| `docs/sslcommerz.md` | SSLCommerz পেমেন্ট নিয়ে কাজ করতে |
+| `docs/spg.md` | সোনালী ব্যাংক পেমেন্ট গেটওয়ে (SPG) নিয়ে কাজ করতে |
 
 ## টেক স্ট্যাক (ভার্সন গুরুত্বপূর্ণ)
 
@@ -61,7 +62,7 @@ npm run build        # কাজ শেষে অবশ্যই পাস ক�
 - নতুন অনুমতি লাগলে `src/lib/permissions.ts`-এ যোগ করুন, রোল হার্ডকোড করবেন না।
 - সব ইনপুট Zod দিয়ে সার্ভারে যাচাই (`src/validations/`)। ক্লায়েন্টের ভ্যালিডেশন শুধু UX-এর জন্য।
 - অর্ডারের দাম/মোট **সবসময় সার্ভারে DB থেকে আবার হিসাব**; ক্লায়েন্টের পাঠানো দাম বিশ্বাস করবেন না।
-- পেমেন্ট "PAID" হবে শুধু SSLCommerz **Validation API** যাচাইয়ের পর (`docs/spg.md`)।
+- পেমেন্ট "PAID" হবে শুধু গেটওয়ের সার্ভার-সাইড যাচাই API-র পর (SSLCommerz: Validation API — `docs/sslcommerz.md`; SPG: TransactionVerificationWithToken / IPNCheck — `docs/spg.md`)।
 - redirect URL ইউজার থেকে এলে `safeCallbackUrl()` ব্যবহার করুন।
 - `.env` কখনো commit নয়; নতুন env যোগ করলে `.env.example`-এ খালি মানসহ যোগ করুন।
 
@@ -93,7 +94,7 @@ src/
   validations/         Zod স্কিমা
   auth.ts  proxy.ts
 prisma/                schema, migrations, seed
-docs/                  PRD, ডাটাবেস, রুট, টাস্ক, ডেপ্লয়, পেমেন্ট
+docs/                  PRD, ডাটাবেস, রুট, টাস্ক, ডেপ্লয়, পেমেন্ট (SSLCommerz, SPG)
 ```
 
 ## কাজের ধারা

@@ -47,7 +47,8 @@ cPanel → **Setup Node.js App** → **Create Application**:
 | `DATABASE_URL` | ১.১ থেকে |
 | `AUTH_SECRET` | `npx auth secret` দিয়ে তৈরি (প্রতিটি সাইটে আলাদা) |
 | `NEXT_PUBLIC_SITE_URL` | `https://demo.aminsdev.com` |
-| `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASS`, `SSLCZ_IS_LIVE` | `docs/spg.md` দেখুন |
+| `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASS`, `SSLCZ_IS_LIVE` | `docs/sslcommerz.md` দেখুন |
+| `SPG_BASE_URL`, `SPG_TOKEN`, `SPG_CREDIT_ACCOUNT_NO`, `SPG_IS_LIVE` | `docs/spg.md` দেখুন |
 | `DEMO_MODE` | ডেমোতে `true`, ক্লায়েন্টে `false` |
 | `HOSTNAME` | `0.0.0.0` |
 
@@ -135,5 +136,5 @@ npx -y tsx prisma/seed.ts
 2. GitHub-এ নতুন Environment (যেমন `client-rahim-fashion`) + secrets।
 3. deploy.yml-এ সেই environment-এর জন্য job/ব্রাঞ্চ যোগ।
 4. প্রথম ডেপ্লয় → অ্যাডমিন অ্যাকাউন্ট তৈরি → সেটিংসে লোগো, রং, ডেলিভারি চার্জ।
-5. SSLCommerz লাইভ কী পেলে env-এ দিন, `SSLCZ_IS_LIVE=true`।
+5. পেমেন্ট গেটওয়ের লাইভ কী পেলে env-এ দিন — SSLCommerz: `SSLCZ_IS_LIVE=true`, SPG: `SPG_IS_LIVE=true`।
 6. ট্রেনিং সেশন + ইউজার ম্যানুয়াল হস্তান্তর।

@@ -76,7 +76,9 @@ PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED
 CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের স্টক ফেরত যোগ হবে।
 
 ### Payment
-প্রতিটি পেমেন্ট চেষ্টা আলাদা রেকর্ড। `tranId` unique (আমাদের তৈরি), `valId` SSLCommerz-এর দেওয়া। `rawResponse`-এ গেটওয়ের পুরো উত্তর (ডিবাগের জন্য)। বিস্তারিত: `docs/spg.md`।
+প্রতিটি পেমেন্ট চেষ্টা আলাদা রেকর্ড। `tranId` unique (আমাদের তৈরি; SSLCommerz-এ `tran_id`, SPG-তে `InvoiceNo`), `valId` গেটওয়ের দেওয়া যাচাই/ট্রানজ্যাকশন ID। `rawResponse`-এ গেটওয়ের পুরো উত্তর (ডিবাগের জন্য)। বিস্তারিত: `docs/sslcommerz.md`, `docs/spg.md`।
+
+> ফেজ ৩-এ `PaymentMethod` enum-এ `SONALI_SPG` যোগ হবে (migration `add-sonali-spg`)।
 
 ### Coupon
 `type`: PERCENT বা FIXED। `minOrder`, `maxUses`, `usedCount`, `expiresAt`। অর্ডার সফল হলে `usedCount` বাড়ে (একই ট্রানজ্যাকশনে)।

@@ -24,7 +24,7 @@
 - [x] T0.5 `output: "standalone"`, `.env.example`, Prettier
 - [x] T0.6 GitHub Actions: `ci.yml`, `deploy.yml`
 - [x] T0.7 Docker Compose (লোকাল PostgreSQL, পোর্ট 5433)
-- [x] T0.8 প্রজেক্ট ডক: CLAUDE.md, PRD, ডাটাবেস, রুট, টাস্ক, ডেপ্লয়, পেমেন্ট
+- [x] T0.8 প্রজেক্ট ডক: CLAUDE.md, PRD, ডাটাবেস, রুট, টাস্ক, ডেপ্লয়, পেমেন্ট (SSLCommerz, SPG)
 - [ ] T0.9 GitHub রিপো তৈরি, `main` ও `develop` push, branch protection
 - [ ] T0.10 Figma ডিজাইন চূড়ান্ত: হোম, পণ্য তালিকা, পণ্য পেজ, কার্ট, চেকআউট, অ্যাডমিন (মোবাইল + ডেস্কটপ)
 - [ ] T0.11 ব্র্যান্ড টোকেন: রং, ফন্ট, radius → `globals.css`
@@ -64,7 +64,7 @@
 
 ## ফেজ ৩ — কার্ট, চেকআউট, পেমেন্ট
 
-**শেষ হওয়ার শর্ত:** SSLCommerz sandbox-এ পুরো অর্ডার সফল; COD অর্ডার সফল।
+**শেষ হওয়ার শর্ত:** SSLCommerz sandbox ও SPG UAT-এ পুরো অর্ডার সফল; COD অর্ডার সফল।
 
 - [ ] T3.1 কার্ট: গেস্ট (কুকি `sessionId`) ও ইউজার; লগইনের পর মার্জ
 - [ ] T3.2 কার্ট পেজ ও মিনি-কার্ট (Sheet)
@@ -73,7 +73,9 @@
 - [ ] T3.5 কুপন প্রয়োগ (সার্ভারে যাচাই)
 - [ ] T3.6 `placeOrder`: দাম DB থেকে হিসাব, স্টক যাচাই ও কমানো — এক ট্রানজ্যাকশনে
 - [ ] T3.7 COD ফ্লো ও অর্ডার সফল পেজ
-- [ ] T3.8 SSLCommerz: session তৈরি, success/fail/cancel/IPN রুট, Validation API (`docs/spg.md`)
+- [ ] T3.8 SSLCommerz: session তৈরি, success/fail/cancel/IPN রুট, Validation API (`docs/sslcommerz.md`)
+- [ ] T3.11 সোনালী SPG: `SONALI_SPG` enum migration, CreatePaymentRequest, return/IPN রুট, যাচাই (`docs/spg.md`) — অফিসিয়াল ডক ও UAT token পাওয়ার পর
+- [ ] T3.12 `confirmPayment()` — সব গেটওয়ের জন্য একটি idempotent যাচাই-ও-আপডেট ফাংশন
 - [ ] T3.9 অর্ডার ট্র্যাকিং (`/track-order`)
 - [ ] T3.10 অ্যাকাউন্ট: অর্ডার হিস্টোরি, ঠিকানা বই, উইশলিস্ট
 
