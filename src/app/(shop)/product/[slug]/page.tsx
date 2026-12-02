@@ -1,0 +1,151 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { RotateCcw, ShieldCheck, Truck } from "lucide-react";
+import { getProduct, getRelated, getSite } from "@/lib/catalog";
+import { formatBDT } from "@/lib/format";
+import { ProductGallery } from "@/components/shop/product-gallery";
+import { ProductPurchase } from "@/components/shop/product-purchase";
+import { Shelf } from "@/components/shop/shelf";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/product/[slug]">): Promise<Metadata> {
+  await connection();
+  const { slug } = await params;
+  const p = await getProduct(slug);
+  if (!p) return { title: "পণ্য পাওয়া যায়নি" };
+  const title = p.nameBn || p.name;
+  return {
+    title,
+    description: p.description?.slice(0, 160) ?? title,
+    openGraph: { title, images: p.images[0] ? [p.images[0].url] : [] },
+  };
+}
+
+export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
+  return (
+    <Suspense fallback={<div className="mx-auto h-[70vh] max-w-6xl animate-pulse px-4 py-6" />}>
+      <Product params={params} />
+    </Suspense>
+  );
+}
+
+async function Product({ params }: { params: PageProps<"/product/[slug]">["params"] }) {
+  await connection();
+  const { slug } = await params;
+  const [p, site] = await Promise.all([getProduct(slug), getSite()]);
+  if (!p) notFound();
+  const related = await getRelated(p.id, p.categoryId);
+  const title = p.nameBn || p.name;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const lowest = Math.min(...p.variants.map((v) => v.price));
+  const inStock = p.variants.some((v) => v.stock > 0);
+
+  // গুগলের জন্য পণ্যের structured data (দাম, স্টক)
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: title,
+    image: p.images.map((i) => `${siteUrl}${i.url}`),
+    description: p.description ?? undefined,
+    sku: p.variants[0]?.sku,
+    brand: p.brand ? { "@type": "Brand", name: p.brand.name } : undefined,
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "BDT",
+      price: lowest.toFixed(2),
+      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url: `${siteUrl}/product/${p.slug}`,
+    },
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <nav aria-label="ব্রেডক্রাম্ব" className="text-muted-foreground px-4 pt-5 text-sm">
+        <ol className="flex flex-wrap gap-1.5">
+          <li>
+            <Link href="/" className="hover:text-foreground">
+              হোম
+            </Link>
+          </li>
+          {p.categoryPath.map((c) => (
+            <li key={c.slug} className="flex gap-1.5">
+              <span aria-hidden>/</span>
+              <Link href={`/category/${c.slug}`} className="hover:text-foreground">
+                {c.nameBn || c.name}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className="grid gap-8 px-4 py-5 md:grid-cols-2 md:gap-12">
+        <ProductGallery images={p.images} title={title} />
+        <div>
+          {p.brand ? (
+            <Link
+              href={`/products?brand=${p.brand.slug}`}
+              className="text-brand text-sm font-medium"
+            >
+              {p.brand.name}
+            </Link>
+          ) : null}
+          <h1 className="font-display mt-1 text-3xl leading-tight font-bold text-balance">
+            {title}
+          </h1>
+          {p.nameBn ? <p className="text-muted-foreground mt-1 text-sm">{p.name}</p> : null}
+
+          <div className="mt-6">
+            <ProductPurchase
+              title={title}
+              variants={p.variants}
+              whatsapp={site.whatsapp}
+              phone={site.phone}
+              productUrl={`${siteUrl}/product/${p.slug}`}
+            />
+          </div>
+
+          <ul className="mt-8 grid gap-3 border-t pt-6 text-sm">
+            <li className="flex gap-3">
+              <Truck className="text-brand size-5 shrink-0" />
+              ঢাকার ভেতরে ডেলিভারি {formatBDT(site.deliveryInsideDhaka)}, বাইরে{" "}
+              {formatBDT(site.deliveryOutsideDhaka)}
+            </li>
+            <li className="flex gap-3">
+              <ShieldCheck className="text-brand size-5 shrink-0" />
+              ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন
+            </li>
+            <li className="flex gap-3">
+              <RotateCcw className="text-brand size-5 shrink-0" />
+              ডেলিভারির সময় পণ্য দেখে নিন; সমস্যা হলে ফেরত দিন
+            </li>
+          </ul>
+
+          {p.description ? (
+            <section className="mt-8">
+              <h2 className="font-display text-xl font-bold">বিবরণ</h2>
+              <p className="text-foreground/85 mt-2 leading-relaxed whitespace-pre-line">
+                {p.description}
+              </p>
+            </section>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="md:px-4">
+        <Shelf
+          title="একই ধরনের আরো পণ্য"
+          href={p.categoryPath.at(-1) ? `/category/${p.categoryPath.at(-1)!.slug}` : undefined}
+          products={related}
+        />
+      </div>
+    </div>
+  );
+}

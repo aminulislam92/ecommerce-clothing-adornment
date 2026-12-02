@@ -13,3 +13,9 @@ export function generateOrderNumber(date = new Date()) {
   const rand = Math.floor(1000 + Math.random() * 9000);
   return `ORD-${ymd}-${rand}`;
 }
+
+// 25 → "২৫" (ছাড়ের ট্যাগ, ছোট সংখ্যা — দাম ইংরেজি অঙ্কেই থাকে, দেশে সেটাই প্রচলিত)
+const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+export function toBnDigits(value: number | string) {
+  return String(value).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+}

@@ -7,11 +7,11 @@
 
 | রুট | পেজ | প্রবেশ | ফেজ | অবস্থা |
 | --- | --- | --- | --- | --- |
-| `/` | হোমপেজ | 🌐 | ২ | ✅ (প্লেসহোল্ডার) |
-| `/products` | পণ্য তালিকা + ফিল্টার (`?category=&brand=&min=&max=&sort=&page=`) | 🌐 | ২ | ⏳ |
-| `/category/[slug]` | ক্যাটাগরির পণ্য | 🌐 | ২ | ⏳ |
-| `/product/[slug]` | পণ্যের বিস্তারিত | 🌐 | ২ | ⏳ |
-| `/search?q=` | সার্চ ফলাফল | 🌐 | ২ | ⏳ |
+| `/` | হোমপেজ | 🌐 | ২ | ✅ |
+| `/products` | পণ্য তালিকা + ফিল্টার (`?brand=&size=&color=&min=&max=&stock=1&sort=&page=`) | 🌐 | ২ | ✅ |
+| `/category/[slug]` | ক্যাটাগরির পণ্য (সাব-ক্যাটাগরিসহ), একই ফিল্টার | 🌐 | ২ | ✅ |
+| `/product/[slug]` | পণ্যের বিস্তারিত | 🌐 | ২ | ✅ |
+| `/search?q=` | সার্চ ফলাফল (একই ফিল্টার) | 🌐 | ২ | ✅ |
 | `/cart` | কার্ট | 🌐 | ৩ | ⏳ |
 | `/checkout` | চেকআউট (গেস্টও পারবে) | 🌐 | ৩ | ⏳ |
 | `/order/success/[orderNumber]` | অর্ডার সম্পন্ন | 🌐 | ৩ | ⏳ |
@@ -84,6 +84,7 @@
 | POST | `/api/payment/spg/ipn` | SPG সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
 | POST | `/api/upload` | ছবি আপলোড (`products:edit`) → `{ url }` | ২ | ✅ |
 | GET | `/uploads/[...path]` | আপলোড করা ছবি সার্ভ (১ বছর ক্যাশ) | ২ | ✅ |
+| GET | `/api/search?q=` | সার্চ সাজেশন (৬টি) | ২ | ✅ |
 | POST | `/api/webhooks/courier/[provider]` | কুরিয়ার স্ট্যাটাস আপডেট (Steadfast, Pathao) — সিক্রেট যাচাই | ৪ | ⏳ |
 | GET/POST | `/api/webhooks/meta` | Facebook/Instagram/WhatsApp মেসেজ ও কমেন্ট | ৭ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |

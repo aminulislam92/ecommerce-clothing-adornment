@@ -52,6 +52,11 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
   const slugTaken = await prisma.product.findFirst({ where: { slug, NOT: { id: id ?? "" } }, select: { id: true } });
   if (slugTaken) return { ok: false, error: "", fieldErrors: { slug: ["এই স্লাগ আগেই ব্যবহৃত"] } };
 
+  // স্টোরফ্রন্টের জন্য: সর্বনিম্ন বিক্রয়মূল্য ও মোট স্টক
+  const effective = d.salePrice ?? d.basePrice;
+  const minPrice = Math.min(...d.variants.map((v) => Number(v.price ?? effective))).toFixed(2);
+  const totalStock = d.variants.reduce((sum, v) => sum + v.stock, 0);
+
   const fields = {
     name: d.name,
     nameBn: d.nameBn || null,
@@ -63,6 +68,8 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
     brandId: d.brandId || null,
     isActive: d.isActive,
     isFeatured: d.isFeatured,
+    minPrice,
+    totalStock,
   };
   const images = d.images.map((img, position) => ({ url: img.url, alt: img.alt || null, position }));
   const variantData = (v: (typeof d.variants)[number]) => ({

@@ -9,6 +9,16 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans), var(--font-bangla), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  /* স্টোরফ্রন্টের শিরোনাম — বাংলা-নেটিভ গোলাকার ফন্ট */
+  --font-display: var(--font-baloo), var(--font-bangla), ui-sans-serif, sans-serif;
+  /* স্টোরফ্রন্ট ব্র্যান্ড টোকেন — --brand সাইট সেটিংস থেকে আসে (white-label) */
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: color-mix(in oklch, var(--brand) 9%, white);
+  --color-sale: var(--sale);
+  --color-sale-ink: var(--sale-ink);
+  --color-paper: var(--paper);
+  --color-shelf: var(--shelf);
   --font-heading: var(--font-geist-sans), var(--font-bangla), ui-sans-serif, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -49,6 +59,12 @@
 }
 
 :root {
+  --brand: #b0174f;      /* শাপলা ম্যাজেন্টা — ডিফল্ট, ক্লায়েন্টের রং সেটিংস থেকে বদলায় */
+  --brand-ink: #ffffff;
+  --sale: #f2a900;       /* জাফরান — শুধু ছাড়ের ট্যাগে */
+  --sale-ink: #1e1b24;
+  --paper: #fcfbfa;
+  --shelf: #f4f1f3;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -129,5 +145,55 @@
   }
   html {
     @apply font-sans;
+  }
+}
+/* ───── স্টোরফ্রন্ট ───── */
+/* @layer components: Tailwind ইউটিলিটি (absolute, px-4 ইত্যাদি) যেন এগুলোকে ওভাররাইড করতে পারে */
+@layer components {
+  /* ছাড়ের ঝুলন্ত প্রাইস ট্যাগ — পুরো ডিজাইনের একমাত্র "জোরালো" উপাদান */
+  .price-tag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.6rem 0.2rem 1.05rem;
+    background: var(--sale);
+    color: var(--sale-ink);
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.2;
+    clip-path: polygon(0.55rem 0, 100% 0, 100% 100%, 0.55rem 100%, 0 50%);
+    border-radius: 0 0.3rem 0.3rem 0;
+  }
+  .price-tag::before {
+    content: "";
+    position: absolute;
+    left: 0.45rem;
+    top: 50%;
+    width: 0.32rem;
+    height: 0.32rem;
+    margin-top: -0.16rem;
+    border-radius: 999px;
+    background: var(--paper);
+  }
+
+  /* অনুভূমিক শেলফ — মোবাইলে আঙুলে টেনে দেখা, স্ক্রলবার লুকানো */
+  .shelf-scroll {
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem; /* প্রথম কার্ড যেন স্ক্রিনের কিনারায় না লাগে */
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .shelf-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .shelf-scroll > * {
+    scroll-snap-align: start;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shelf-scroll {
+      scroll-behavior: auto;
+    }
   }
 }

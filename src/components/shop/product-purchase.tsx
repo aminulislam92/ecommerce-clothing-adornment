@@ -1,0 +1,195 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Minus, Phone, Plus } from "lucide-react";
+import { formatBDT, toBnDigits } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { DiscountTag, Price } from "@/components/shop/price";
+
+type Variant = {
+  id: string;
+  size: string | null;
+  color: string | null;
+  sku: string;
+  price: number;
+  compareAt: number | null;
+  stock: number;
+};
+
+export function ProductPurchase({
+  title,
+  variants,
+  whatsapp,
+  phone,
+  productUrl,
+}: {
+  title: string;
+  variants: Variant[];
+  whatsapp: string | null;
+  phone: string | null;
+  productUrl: string;
+}) {
+  const sizes = useMemo(
+    () => [...new Set(variants.map((v) => v.size).filter(Boolean))] as string[],
+    [variants],
+  );
+  const colors = useMemo(
+    () => [...new Set(variants.map((v) => v.color).filter(Boolean))] as string[],
+    [variants],
+  );
+  const firstInStock = variants.find((v) => v.stock > 0) ?? variants[0];
+  const [size, setSize] = useState(firstInStock?.size ?? null);
+  const [color, setColor] = useState(firstInStock?.color ?? null);
+  const [qty, setQty] = useState(1);
+
+  const selected = variants.find((v) => v.size === size && v.color === color) ?? null;
+  const minVariant = variants.reduce((a, b) => (b.price < a.price ? b : a), variants[0]);
+  const shown = selected ?? minVariant;
+  const discount = shown.compareAt ? Math.round((1 - shown.price / shown.compareAt) * 100) : null;
+  const available = (s: string | null, c: string | null) =>
+    variants.some(
+      (v) => (s === null || v.size === s) && (c === null || v.color === c) && v.stock > 0,
+    );
+
+  const maxQty = selected ? Math.max(1, selected.stock) : 1;
+  const details = [selected?.color, selected?.size && `সাইজ ${selected.size}`]
+    .filter(Boolean)
+    .join(", ");
+  const message = `আসসালামু আলাইকুম, আমি অর্ডার করতে চাই:\n${title}${details ? ` (${details})` : ""}\nপরিমাণ: ${qty}\nদাম: ${formatBDT(shown.price * qty)}\n${productUrl}`;
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Price price={shown.price} compareAt={shown.compareAt} size="lg" />
+        {discount ? <DiscountTag percent={discount} /> : null}
+      </div>
+
+      {colors.length ? (
+        <fieldset>
+          <legend className="mb-2 text-sm">
+            কালার: <span className="font-medium">{color ?? "বাছাই করুন"}</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {colors.map((c) => {
+              const ok = available(size, c);
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={color === c}
+                  onClick={() => setColor(c)}
+                  className={cn(
+                    "focus-visible:ring-brand/30 rounded-full border px-4 py-2 text-sm outline-none focus-visible:ring-3",
+                    color === c ? "border-brand bg-brand text-brand-ink" : "bg-background",
+                    !ok && color !== c && "text-muted-foreground line-through decoration-1",
+                  )}
+                >
+                  {c}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+
+      {sizes.length ? (
+        <fieldset>
+          <legend className="mb-2 text-sm">
+            সাইজ: <span className="font-medium">{size ?? "বাছাই করুন"}</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {sizes.map((s) => {
+              const ok = available(s, color);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={size === s}
+                  onClick={() => setSize(s)}
+                  className={cn(
+                    "focus-visible:ring-brand/30 min-w-12 rounded-lg border px-3 py-2 text-sm font-medium outline-none focus-visible:ring-3",
+                    size === s ? "border-brand bg-brand text-brand-ink" : "bg-background",
+                    !ok && size !== s && "text-muted-foreground line-through decoration-1",
+                  )}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+
+      <p
+        className={cn(
+          "text-sm font-medium",
+          selected && selected.stock > 0 ? "text-emerald-700" : "text-destructive",
+        )}
+        role="status"
+      >
+        {!selected
+          ? "এই কম্বিনেশনটি নেই — অন্য সাইজ/কালার বাছাই করুন"
+          : selected.stock === 0
+            ? "স্টক শেষ"
+            : selected.stock <= 5
+              ? `মাত্র ${toBnDigits(selected.stock)}টি বাকি`
+              : "স্টকে আছে"}
+      </p>
+
+      <div className="flex items-center gap-3">
+        <span className="text-sm">পরিমাণ</span>
+        <div className="flex items-center rounded-full border">
+          <button
+            type="button"
+            aria-label="কমান"
+            onClick={() => setQty((q) => Math.max(1, q - 1))}
+            className="grid size-10 place-items-center"
+          >
+            <Minus className="size-4" />
+          </button>
+          <span className="w-8 text-center font-medium" aria-live="polite">
+            {toBnDigits(qty)}
+          </span>
+          <button
+            type="button"
+            aria-label="বাড়ান"
+            onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
+            className="grid size-10 place-items-center"
+          >
+            <Plus className="size-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* কার্ট ও চেকআউট ফেজ ৩-এ — ততদিন WhatsApp/ফোনে অর্ডার (দেশের বেশিরভাগ অর্ডার এভাবেই আসে) */}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {whatsapp ? (
+          <a
+            href={
+              selected && selected.stock > 0
+                ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`
+                : undefined
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-disabled={!selected || selected.stock === 0}
+            className={cn(
+              "bg-brand text-brand-ink grid h-12 place-items-center rounded-full font-medium",
+              (!selected || selected.stock === 0) && "pointer-events-none opacity-50",
+            )}
+          >
+            WhatsApp-এ অর্ডার করুন
+          </a>
+        ) : null}
+        {phone ? (
+          <a
+            href={`tel:${phone}`}
+            className="flex h-12 items-center justify-center gap-2 rounded-full border font-medium"
+          >
+            <Phone className="size-4" /> কল করে অর্ডার
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
+}

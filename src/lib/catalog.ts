@@ -1,0 +1,408 @@
+import { cacheLife, cacheTag } from "next/cache";
+import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+
+// স্টোরফ্রন্টের সব ক্যাটালগ ডাটা এখানে — "use cache" দিয়ে সার্ভারে ক্যাশ, ট্যাগ "catalog"।
+// অ্যাডমিনে পণ্য/ক্যাটাগরি বদলালে updateTag("catalog") ক্যাশ খালি করে দেয়।
+// Decimal ক্লায়েন্টে/ক্যাশে পাঠানো যায় না, তাই সব দাম number-এ রূপান্তর।
+
+export const PRODUCTS_PER_PAGE = 24;
+
+// ───────── টাইপ ─────────
+
+export type SiteInfo = {
+  name: string;
+  phone: string | null;
+  whatsapp: string | null; // 8801XXXXXXXXX
+  messenger: string | null; // m.me/<page>
+  primaryColor: string;
+  logo: string | null;
+  address: string | null;
+  deliveryInsideDhaka: number;
+  deliveryOutsideDhaka: number;
+};
+
+export type ProductCard = {
+  id: string;
+  slug: string;
+  name: string;
+  nameBn: string | null;
+  price: number;
+  compareAt: number | null;
+  discount: number | null; // %
+  image: string | null;
+  inStock: boolean;
+};
+
+export type CategoryNode = {
+  id: string;
+  name: string;
+  nameBn: string | null;
+  slug: string;
+  image: string | null;
+  children: CategoryNode[];
+};
+
+export type ProductFilters = {
+  category?: string; // slug
+  q?: string;
+  brand?: string; // slug
+  size?: string;
+  color?: string;
+  min?: number;
+  max?: number;
+  inStock?: boolean;
+  sort?: "new" | "price_asc" | "price_desc" | "popular";
+  page?: number;
+};
+
+// ───────── সাইট সেটিংস ─────────
+
+export async function getSite(): Promise<SiteInfo> {
+  "use cache";
+  cacheTag("settings");
+  cacheLife("hours");
+  const rows = await prisma.setting.findMany({ where: { key: { in: ["site", "delivery"] } } });
+  const site = (rows.find((r) => r.key === "site")?.value ?? {}) as Record<string, unknown>;
+  const delivery = (rows.find((r) => r.key === "delivery")?.value ?? {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+  return {
+    name: str(site.name) ?? "Demo Shop",
+    phone: str(site.phone),
+    whatsapp: str(site.whatsapp),
+    messenger: str(site.messenger),
+    primaryColor: str(site.primaryColor) ?? "#B0174F",
+    logo: str(site.logo),
+    address: str(site.address),
+    deliveryInsideDhaka: Number(delivery.insideDhaka ?? 70),
+    deliveryOutsideDhaka: Number(delivery.outsideDhaka ?? 130),
+  };
+}
+
+// ───────── ক্যাটাগরি ─────────
+
+export async function getCategoryTree(): Promise<CategoryNode[]> {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("hours");
+  const rows = await prisma.category.findMany({
+    where: { isActive: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, nameBn: true, slug: true, image: true, parentId: true },
+  });
+  const build = (parentId: string | null): CategoryNode[] =>
+    rows
+      .filter((r) => r.parentId === parentId)
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        nameBn: r.nameBn,
+        slug: r.slug,
+        image: r.image,
+        children: build(r.id),
+      }));
+  return build(null);
+}
+
+function findCategory(
+  tree: CategoryNode[],
+  slug: string,
+): { node: CategoryNode; path: CategoryNode[] } | null {
+  for (const node of tree) {
+    if (node.slug === slug) return { node, path: [node] };
+    const inner = findCategory(node.children, slug);
+    if (inner) return { node: inner.node, path: [node, ...inner.path] };
+  }
+  return null;
+}
+
+function descendantIds(node: CategoryNode): string[] {
+  return [node.id, ...node.children.flatMap(descendantIds)];
+}
+
+export async function getCategoryBySlug(slug: string) {
+  const found = findCategory(await getCategoryTree(), slug);
+  return found
+    ? { ...found.node, path: found.path.map(({ name, nameBn, slug }) => ({ name, nameBn, slug })) }
+    : null;
+}
+
+// ───────── পণ্য কার্ড ─────────
+
+const cardSelect = {
+  id: true,
+  slug: true,
+  name: true,
+  nameBn: true,
+  basePrice: true,
+  salePrice: true,
+  minPrice: true,
+  totalStock: true,
+  images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
+} satisfies Prisma.ProductSelect;
+
+type CardRow = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
+
+function toCard(p: CardRow): ProductCard {
+  const price = Number(p.minPrice) || Number(p.salePrice ?? p.basePrice);
+  const base = Number(p.basePrice);
+  const compareAt = base > price ? base : null;
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    nameBn: p.nameBn,
+    price,
+    compareAt,
+    discount: compareAt ? Math.round((1 - price / compareAt) * 100) : null,
+    image: p.images[0]?.url ?? null,
+    inStock: p.totalStock > 0,
+  };
+}
+
+export async function getHomeData() {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("hours");
+  const active = { isActive: true } satisfies Prisma.ProductWhereInput;
+  const [featured, latest, onSale] = await Promise.all([
+    prisma.product.findMany({
+      where: { ...active, isFeatured: true },
+      orderBy: { updatedAt: "desc" },
+      take: 10,
+      select: cardSelect,
+    }),
+    prisma.product.findMany({
+      where: active,
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: cardSelect,
+    }),
+    prisma.product.findMany({
+      where: { ...active, salePrice: { not: null } },
+      orderBy: { updatedAt: "desc" },
+      take: 10,
+      select: cardSelect,
+    }),
+  ]);
+  return { featured: featured.map(toCard), latest: latest.map(toCard), onSale: onSale.map(toCard) };
+}
+
+// ক্যাটাগরির ছবি না থাকলে সেই ক্যাটাগরির প্রথম পণ্যের ছবি
+export async function getCategoryCovers(): Promise<Record<string, string | null>> {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("hours");
+  const tree = await getCategoryTree();
+  const entries = await Promise.all(
+    tree.map(async (c) => {
+      if (c.image) return [c.slug, c.image] as const;
+      const p = await prisma.productImage.findFirst({
+        where: { position: 0, product: { isActive: true, categoryId: { in: descendantIds(c) } } },
+        orderBy: { product: { isFeatured: "desc" } },
+        select: { url: true },
+      });
+      return [c.slug, p?.url ?? null] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+// ───────── তালিকা, ফিল্টার, সার্চ ─────────
+
+async function buildWhere(f: ProductFilters): Promise<Prisma.ProductWhereInput | null> {
+  const and: Prisma.ProductWhereInput[] = [{ isActive: true }];
+  if (f.category) {
+    const found = findCategory(await getCategoryTree(), f.category);
+    if (!found) return null;
+    and.push({ categoryId: { in: descendantIds(found.node) } });
+  }
+  if (f.q) {
+    const q = f.q.trim().slice(0, 80);
+    and.push({
+      OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        { nameBn: { contains: q, mode: "insensitive" } },
+        { description: { contains: q, mode: "insensitive" } },
+        { brand: { name: { contains: q, mode: "insensitive" } } },
+        { category: { name: { contains: q, mode: "insensitive" } } },
+        { variants: { some: { sku: { equals: q.toUpperCase() } } } },
+      ],
+    });
+  }
+  if (f.brand) and.push({ brand: { slug: f.brand } });
+  if (f.size || f.color) {
+    and.push({
+      variants: {
+        some: {
+          ...(f.size ? { size: { equals: f.size, mode: "insensitive" } } : {}),
+          ...(f.color ? { color: { equals: f.color, mode: "insensitive" } } : {}),
+          ...(f.inStock ? { stock: { gt: 0 } } : {}),
+        },
+      },
+    });
+  }
+  if (f.min !== undefined) and.push({ minPrice: { gte: f.min } });
+  if (f.max !== undefined) and.push({ minPrice: { lte: f.max } });
+  if (f.inStock) and.push({ totalStock: { gt: 0 } });
+  return { AND: and };
+}
+
+const ORDER: Record<
+  NonNullable<ProductFilters["sort"]>,
+  Prisma.ProductOrderByWithRelationInput[]
+> = {
+  new: [{ createdAt: "desc" }],
+  price_asc: [{ minPrice: "asc" }],
+  price_desc: [{ minPrice: "desc" }],
+  popular: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
+};
+
+export async function getProducts(f: ProductFilters) {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("minutes");
+  const page = Math.max(1, f.page ?? 1);
+  const where = await buildWhere(f);
+  if (!where) return { items: [] as ProductCard[], total: 0, page, pages: 1 };
+  const [total, rows] = await Promise.all([
+    prisma.product.count({ where }),
+    prisma.product.findMany({
+      where,
+      orderBy: [...ORDER[f.sort ?? "new"], { id: "asc" }],
+      skip: (page - 1) * PRODUCTS_PER_PAGE,
+      take: PRODUCTS_PER_PAGE,
+      select: cardSelect,
+    }),
+  ]);
+  return {
+    items: rows.map(toCard),
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / PRODUCTS_PER_PAGE)),
+  };
+}
+
+/** ফিল্টার প্যানেলের বিকল্প: ব্র্যান্ড, সাইজ, কালার, দামের পরিসর — বর্তমান ক্যাটাগরি/সার্চের মধ্যে */
+export async function getFacets(scope: { category?: string; q?: string }) {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("minutes");
+  const where = await buildWhere(scope);
+  if (!where) return { brands: [], sizes: [], colors: [], minPrice: 0, maxPrice: 0 };
+  const [brands, variants, price] = await Promise.all([
+    prisma.brand.findMany({
+      where: { products: { some: where } },
+      orderBy: { name: "asc" },
+      select: { name: true, slug: true },
+    }),
+    prisma.productVariant.findMany({
+      where: { product: where },
+      distinct: ["size", "color"],
+      select: { size: true, color: true },
+    }),
+    prisma.product.aggregate({ where, _min: { minPrice: true }, _max: { minPrice: true } }),
+  ]);
+  const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "FREE"];
+  const sizes = [...new Set(variants.map((v) => v.size).filter((s): s is string => !!s))].sort(
+    (a, b) => {
+      const ia = SIZE_ORDER.indexOf(a.toUpperCase());
+      const ib = SIZE_ORDER.indexOf(b.toUpperCase());
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a.localeCompare(b, undefined, { numeric: true });
+    },
+  );
+  const colors = [...new Set(variants.map((v) => v.color).filter((c): c is string => !!c))].sort();
+  return {
+    brands,
+    sizes,
+    colors,
+    minPrice: Math.floor(Number(price._min.minPrice ?? 0)),
+    maxPrice: Math.ceil(Number(price._max.minPrice ?? 0)),
+  };
+}
+
+export async function getSearchSuggestions(q: string) {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("minutes");
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const rows = await prisma.product.findMany({
+    where: {
+      isActive: true,
+      OR: [
+        { name: { contains: term, mode: "insensitive" } },
+        { nameBn: { contains: term, mode: "insensitive" } },
+      ],
+    },
+    orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
+    take: 6,
+    select: cardSelect,
+  });
+  return rows.map(toCard);
+}
+
+// ───────── পণ্যের পেজ ─────────
+
+export type ProductDetail = Awaited<ReturnType<typeof getProduct>>;
+
+export async function getProduct(slug: string) {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("hours");
+  const p = await prisma.product.findFirst({
+    where: { slug, isActive: true },
+    include: {
+      images: { orderBy: { position: "asc" }, select: { url: true, alt: true } },
+      variants: {
+        select: { id: true, size: true, color: true, sku: true, price: true, stock: true },
+      },
+      brand: { select: { name: true, slug: true } },
+      category: { select: { slug: true } },
+    },
+  });
+  if (!p) return null;
+  const effective = Number(p.salePrice ?? p.basePrice);
+  const base = Number(p.basePrice);
+  const category = await getCategoryBySlug(p.category.slug);
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    nameBn: p.nameBn,
+    description: p.description,
+    basePrice: base,
+    images: p.images,
+    brand: p.brand,
+    categoryPath: category?.path ?? [],
+    categoryId: p.categoryId,
+    variants: p.variants.map((v) => {
+      const price = v.price !== null ? Number(v.price) : effective;
+      return {
+        id: v.id,
+        size: v.size,
+        color: v.color,
+        sku: v.sku,
+        price,
+        compareAt: base > price ? base : null,
+        stock: v.stock,
+      };
+    }),
+  };
+}
+
+export async function getRelated(productId: string, categoryId: string) {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("hours");
+  const rows = await prisma.product.findMany({
+    where: { isActive: true, categoryId, NOT: { id: productId } },
+    orderBy: [{ totalStock: "desc" }, { updatedAt: "desc" }],
+    take: 8,
+    select: cardSelect,
+  });
+  return rows.map(toCard);
+}

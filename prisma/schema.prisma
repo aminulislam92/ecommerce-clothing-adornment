@@ -160,6 +160,10 @@ model Product {
   isActive    Boolean  @default(true)
   isFeatured  Boolean  @default(false)
 
+  // ডিনরমালাইজড — saveProduct() হিসাব করে রাখে, স্টোরফ্রন্টে দাম দিয়ে ফিল্টার/সর্ট ও স্টকের জন্য
+  minPrice   Decimal @default(0) @db.Decimal(10, 2) // সর্বনিম্ন বিক্রয়মূল্য (ভ্যারিয়েন্ট/সেল প্রাইস বিবেচনায়)
+  totalStock Int     @default(0)
+
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id])
   brandId    String?
@@ -174,6 +178,8 @@ model Product {
   updatedAt DateTime @updatedAt
 
   @@index([categoryId, isActive])
+  @@index([isActive, createdAt])
+  @@index([isActive, minPrice])
 }
 
 model ProductVariant {

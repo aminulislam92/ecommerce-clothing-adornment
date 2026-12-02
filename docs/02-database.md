@@ -135,3 +135,4 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 | নাম | কী |
 | --- | --- |
 | `0001_init` | প্রাথমিক স্কিমা (১৫টি মডেল, ৫টি enum) |
+| `20261202211302_product_min_price_stock` | `Product.minPrice`, `Product.totalStock` (ডিনরমালাইজড, `saveProduct` হিসাব করে) + ইনডেক্স; পুরোনো পণ্যের মান backfill |

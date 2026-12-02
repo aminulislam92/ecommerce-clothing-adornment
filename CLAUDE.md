@@ -78,7 +78,10 @@ npm run build        # কাজ শেষে অবশ্যই পাস ক�
 - ডাটা লেখা: **Server Actions** (`src/actions/<domain>.ts`, `"use server"`)। API route শুধু বাইরের কলব্যাকের জন্য (পেমেন্ট, webhook)।
 - ফর্ম: সাধারণ ফর্মে `useActionState` + Server Action (`src/actions/auth.ts`); জটিল ফর্মে React Hook Form → Server Action, ফল `ActionResult` (`src/lib/action-result.ts`, উদাহরণ `product-form.tsx`)।
 - অ্যাডমিন তালিকা: পেজ sync, ভেতরে `<Suspense>` → async কম্পোনেন্ট যেটি `requirePermission` ও `searchParams` await করে (`admin/products/page.tsx`)।
-- ক্যাটালগ বদলালে `updateTag("catalog")` — স্টোরফ্রন্টের `"use cache"` ডাটা এই ট্যাগে।
+- ক্যাটালগ বদলালে `updateTag("catalog")` — স্টোরফ্রন্টের `"use cache"` ডাটা এই ট্যাগে (`src/lib/catalog.ts`)। সাইট সেটিংস বদলালে `updateTag("settings")`।
+- স্টোরফ্রন্ট পেজে DB ডাটা: `<Suspense>` → async কম্পোনেন্ট → প্রথমে `await connection()` → তারপর `src/lib/catalog.ts`-এর ক্যাশড ফাংশন। এতে বিল্ডের সময় DB লাগে না (CI-তে DB নেই), কিন্তু রানটাইমে ক্যাশ হয়।
+- পণ্যের দাম বা স্টক বদলের সব জায়গায় `Product.minPrice` ও `Product.totalStock` আপডেট করতে হবে (`saveProduct` দেখুন)।
+- স্টোরফ্রন্ট ডিজাইন টোকেন: `--brand` (সেটিংস থেকে), `--sale`, `--paper`, `--shelf`; শিরোনামে `font-display` (Baloo Da 2)। কাস্টম CSS `@layer components`-এ।
 - shadcn Button-এ লিংক: `<Button nativeButton={false} render={<Link href="..." />}>`।
 - নতুন shadcn কম্পোনেন্ট: `npx shadcn@latest add <name>` — `src/components/ui/` হাতে বদলাবেন না।
 - ফাইলের নাম kebab-case, কম্পোনেন্ট PascalCase।
