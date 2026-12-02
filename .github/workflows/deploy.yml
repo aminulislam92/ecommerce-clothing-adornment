@@ -44,7 +44,8 @@ jobs:
       - name: Upload to server (rsync over SSH)
         uses: burnett01/rsync-deployments@7.0.1
         with:
-          switches: -avz --delete --exclude=".env" --exclude="tmp/"
+          # public/uploads = অ্যাডমিন থেকে আপলোড করা ছবি — কখনো মুছবে না
+          switches: -avz --delete --exclude=".env" --exclude="tmp/" --exclude="public/uploads/" --exclude="stderr.log"
           path: .next/standalone/
           remote_path: ${{ secrets.APP_PATH }}
           remote_host: ${{ secrets.SSH_HOST }}
@@ -60,9 +61,10 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            cd ${{ secrets.APP_PATH }}
-            # cPanel Node.js App-এর virtualenv চালু (পাথ cPanel-এর "Setup Node.js App" পেজে দেখা যায়)
-            source ~/nodevenv/$(basename ${{ secrets.APP_PATH }})/22/bin/activate 2>/dev/null || true
+            APP="${{ secrets.APP_PATH }}"
+            cd "$APP"
+            # cPanel Node.js App-এর virtualenv: ~/nodevenv/<Application root>/<Node version>
+            source "$HOME/nodevenv/${APP#$HOME/}/22/bin/activate" 2>/dev/null || true
             DATABASE_URL="${{ secrets.DATABASE_URL }}" npx -y prisma@7.10.1 migrate deploy
-            mkdir -p tmp && touch tmp/restart.txt
+            mkdir -p tmp public/uploads && touch tmp/restart.txt
             echo "✅ Deployed ${{ github.sha }}"

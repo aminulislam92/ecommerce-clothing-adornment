@@ -1,0 +1,92 @@
+# 03 — রুট ও এন্ডপয়েন্ট ম্যাপ
+
+**প্রবেশাধিকার:** 🌐 সবার জন্য · 👤 লগইন লাগবে · 🛠️ স্টাফ (STAFF/MANAGER/ADMIN) · 🔑 নির্দিষ্ট permission
+**অবস্থা:** ✅ তৈরি · ⏳ বাকি — ফেজ নম্বর `docs/04-tasks.md` অনুযায়ী
+
+## স্টোরফ্রন্ট — `src/app/(shop)/`
+
+| রুট | পেজ | প্রবেশ | ফেজ | অবস্থা |
+| --- | --- | --- | --- | --- |
+| `/` | হোমপেজ | 🌐 | ২ | ✅ (প্লেসহোল্ডার) |
+| `/products` | পণ্য তালিকা + ফিল্টার (`?category=&brand=&min=&max=&sort=&page=`) | 🌐 | ২ | ⏳ |
+| `/category/[slug]` | ক্যাটাগরির পণ্য | 🌐 | ২ | ⏳ |
+| `/product/[slug]` | পণ্যের বিস্তারিত | 🌐 | ২ | ⏳ |
+| `/search?q=` | সার্চ ফলাফল | 🌐 | ২ | ⏳ |
+| `/cart` | কার্ট | 🌐 | ৩ | ⏳ |
+| `/checkout` | চেকআউট (গেস্টও পারবে) | 🌐 | ৩ | ⏳ |
+| `/order/success/[orderNumber]` | অর্ডার সম্পন্ন | 🌐 | ৩ | ⏳ |
+| `/track-order` | অর্ডার ট্র্যাক (অর্ডার নম্বর + ফোন) | 🌐 | ৩ | ⏳ |
+| `/account` | প্রোফাইল | 👤 | ১ | ✅ |
+| `/account/orders` | অর্ডার হিস্টোরি | 👤 | ৩ | ⏳ |
+| `/account/orders/[orderNumber]` | অর্ডারের বিস্তারিত | 👤 | ৩ | ⏳ |
+| `/account/addresses` | ঠিকানা বই | 👤 | ৩ | ⏳ |
+| `/account/wishlist` | উইশলিস্ট | 👤 | ৩ | ⏳ |
+| `/page/[slug]` | About, Privacy, Return Policy, Terms | 🌐 | ৪ | ⏳ |
+
+## অথেনটিকেশন — `src/app/(auth)/`
+
+| রুট | পেজ | প্রবেশ | অবস্থা |
+| --- | --- | --- | --- |
+| `/login?callbackUrl=` | লগইন (ইমেইল বা মোবাইল) | 🌐 (লগইন থাকলে → `/account` বা `/admin`) | ✅ |
+| `/register` | কাস্টমার রেজিস্ট্রেশন | 🌐 | ✅ |
+| `/forgot-password` | পাসওয়ার্ড রিসেট (OTP/ইমেইল) | 🌐 | ⏳ ফেজ ৪ |
+
+## অ্যাডমিন — `src/app/(admin)/admin/`
+
+| রুট | পেজ | permission | ফেজ | অবস্থা |
+| --- | --- | --- | --- | --- |
+| `/admin` | ড্যাশবোর্ড | `dashboard:view` | ৪ | ✅ (প্লেসহোল্ডার) |
+| `/admin/no-access` | অনুমতি নেই | 🛠️ | ১ | ✅ |
+| `/admin/products` | পণ্য তালিকা | `products:view` | ২ | ⏳ |
+| `/admin/products/new` | নতুন পণ্য | `products:edit` | ২ | ⏳ |
+| `/admin/products/[id]` | পণ্য এডিট | `products:edit` | ২ | ⏳ |
+| `/admin/categories` | ক্যাটাগরি | `products:edit` | ২ | ⏳ |
+| `/admin/brands` | ব্র্যান্ড | `products:edit` | ২ | ⏳ |
+| `/admin/orders` | অর্ডার তালিকা (`?status=&q=&from=&to=`) | `orders:view` | ৪ | ⏳ |
+| `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৪ | ⏳ |
+| `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ⏳ |
+| `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ⏳ |
+| `/admin/customers/[id]` | কাস্টমারের বিস্তারিত | `customers:view` | ৪ | ⏳ |
+| `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ⏳ |
+| `/admin/staff` | স্টাফ অ্যাকাউন্ট | `staff:manage` | ৪ | ⏳ |
+| `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ⏳ |
+| `/admin/reports` | রিপোর্ট | `reports:view` | ৬ | ⏳ |
+
+## API রুট — `src/app/api/`
+
+শুধু বাইরের সার্ভিসের কলব্যাক। নিজের ফর্মের জন্য API না বানিয়ে Server Action ব্যবহার করুন।
+
+| মেথড | রুট | কাজ | ফেজ | অবস্থা |
+| --- | --- | --- | --- | --- |
+| GET/POST | `/api/auth/[...nextauth]` | Auth.js | ১ | ✅ |
+| POST | `/api/payment/sslcommerz/success` | পেমেন্ট সফল হলে ব্রাউজার রিডাইরেক্ট | ৩ | ⏳ |
+| POST | `/api/payment/sslcommerz/fail` | পেমেন্ট ব্যর্থ | ৩ | ⏳ |
+| POST | `/api/payment/sslcommerz/cancel` | কাস্টমার বাতিল করেছে | ৩ | ⏳ |
+| POST | `/api/payment/sslcommerz/ipn` | SSLCommerz সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
+| POST | `/api/upload` | পণ্যের ছবি আপলোড (স্টাফ) | ২ | ⏳ |
+| POST | `/api/webhooks/courier` | কুরিয়ার স্ট্যাটাস আপডেট | ৬ | ⏳ |
+| GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |
+
+পেমেন্টের ৪টি রুটের বিস্তারিত: `docs/spg.md`।
+
+## Server Actions — `src/actions/`
+
+| ফাইল | অ্যাকশন | প্রবেশ | অবস্থা |
+| --- | --- | --- | --- |
+| `auth.ts` | `loginAction`, `registerAction`, `logoutAction` | 🌐 | ✅ |
+| `cart.ts` | `addToCart`, `updateCartItem`, `removeCartItem`, `mergeGuestCart` | 🌐 | ⏳ |
+| `checkout.ts` | `placeOrder` (দাম সার্ভারে হিসাব, স্টক কমানো ট্রানজ্যাকশনে), `applyCoupon` | 🌐 | ⏳ |
+| `account.ts` | `updateProfile`, `saveAddress`, `toggleWishlist` | 👤 | ⏳ |
+| `admin/products.ts` | `createProduct`, `updateProduct`, `deleteProduct` | `products:edit` | ⏳ |
+| `admin/categories.ts` | ক্যাটাগরি/ব্র্যান্ড CRUD | `products:edit` | ⏳ |
+| `admin/orders.ts` | `updateOrderStatus`, `bookCourier` | `orders:update` | ⏳ |
+| `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
+| `admin/coupons.ts` | কুপন CRUD | `coupons:manage` | ⏳ |
+| `admin/staff.ts` | `createStaff`, `changeRole` | `staff:manage` | ⏳ |
+| `admin/settings.ts` | `updateSettings` | `settings:manage` | ⏳ |
+
+প্রতিটি অ্যাডমিন অ্যাকশনের প্রথম লাইন: `await requirePermission("...")`।
+
+## `src/proxy.ts`-এর matcher
+
+`/admin/:path*`, `/account/:path*`, `/login`, `/register` — নতুন সুরক্ষিত সেকশন যোগ হলে এখানে ও টেবিলে দুই জায়গাতেই যোগ করুন।

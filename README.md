@@ -4,13 +4,26 @@
 
 **স্ট্যাক:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 · PostgreSQL · Auth.js v5 · Namecheap cPanel · GitHub Actions
 
+## ডকুমেন্টেশন
+
+| ফাইল | বিষয় |
+| --- | --- |
+| [CLAUDE.md](CLAUDE.md) | কোডিং নিয়ম ও প্রজেক্ট নির্দেশনা (Claude Code ও ডেভেলপারদের জন্য) |
+| [docs/01-PRD.md](docs/01-PRD.md) | প্রোডাক্ট রিকোয়ারমেন্ট: সমস্যা, ব্যবহারকারী, ফিচার, স্কোপ |
+| [docs/02-database.md](docs/02-database.md) | ডাটাবেস মডেল, সম্পর্ক, অর্ডার স্ট্যাটাস, নিয়ম |
+| [docs/03-routes.md](docs/03-routes.md) | সব পেজ, API ও Server Action — প্রবেশাধিকারসহ |
+| [docs/04-tasks.md](docs/04-tasks.md) | ফেজভিত্তিক টাস্ক ও রোডম্যাপ (চেকলিস্ট) |
+| [docs/deploy.md](docs/deploy.md) | cPanel + GitHub Actions ডেপ্লয়, সমস্যা সমাধান, রোলব্যাক |
+| [docs/spg.md](docs/spg.md) | SSLCommerz পেমেন্ট গেটওয়ে ইন্টিগ্রেশন |
+
 ## লোকালি চালানো (Windows)
 
 ```bash
 # ১. প্যাকেজ ইনস্টল (Prisma Client স্বয়ংক্রিয়ভাবে তৈরি হবে)
 npm install
 
-# ২. Docker-এ PostgreSQL চালু (পোর্ট 5433, .env আগে থেকেই মিলানো)
+# ২. .env তৈরি (প্রথমবার) ও Docker-এ PostgreSQL চালু (পোর্ট 5433)
+copy .env.example .env      # Docker-এর সাথে মিলানো; AUTH_SECRET: npx auth secret
 npm run db:up
 
 # ৩. ডাটাবেস টেবিল তৈরি + ডেমো ডাটা

@@ -1,0 +1,139 @@
+# ডেপ্লয় গাইড — Namecheap cPanel + GitHub Actions
+
+## সারসংক্ষেপ
+
+```
+git push (develop / main)
+   → GitHub Actions: npm ci → build (standalone)
+   → rsync (SSH) → cPanel সার্ভারের অ্যাপ ফোল্ডার
+   → SSH: prisma migrate deploy → tmp/restart.txt (অ্যাপ রিস্টার্ট)
+```
+
+| ব্রাঞ্চ | GitHub Environment | সাইট |
+| --- | --- | --- |
+| `develop` | `demo` | demo.aminsdev.com |
+| `main` | `production` | ক্লায়েন্টের ডোমেইন |
+
+বিল্ড সার্ভারে নয়, GitHub-এ হয় — শেয়ার্ড হোস্টিংয়ে `next build` চালানোর মতো RAM থাকে না।
+
+## ১. একবারের cPanel সেটআপ (প্রতিটি সাইটের জন্য)
+
+### ১.১ ডাটাবেস
+1. cPanel → **PostgreSQL Databases** → নতুন ডাটাবেস (যেমন `user_demoshop`)।
+2. নতুন ইউজার + শক্ত পাসওয়ার্ড → ডাটাবেসে **ALL PRIVILEGES** দিয়ে যুক্ত করুন।
+3. `DATABASE_URL`: `postgresql://<cpanel_user>_<dbuser>:<password>@localhost:5432/<cpanel_user>_<dbname>?schema=public`
+
+> PostgreSQL মেনু না থাকলে প্ল্যানে নেই — Neon বা Supabase-এর URL ব্যবহার করুন (`?sslmode=require` যোগ করে)।
+
+### ১.২ সাবডোমেইন ও SSL
+1. cPanel → **Domains** → `demo.aminsdev.com` তৈরি।
+2. cPanel → **SSL/TLS Status** → AutoSSL চালান (HTTPS)।
+
+### ১.৩ Node.js অ্যাপ
+cPanel → **Setup Node.js App** → **Create Application**:
+
+| ফিল্ড | মান |
+| --- | --- |
+| Node.js version | 22 (না থাকলে সর্বোচ্চ ≥ 20.9) |
+| Application mode | Production |
+| Application root | `apps/demo-shop` |
+| Application URL | `demo.aminsdev.com` |
+| Application startup file | `server.js` |
+
+**Environment variables** (একই পেজে):
+
+| নাম | মান |
+| --- | --- |
+| `DATABASE_URL` | ১.১ থেকে |
+| `AUTH_SECRET` | `npx auth secret` দিয়ে তৈরি (প্রতিটি সাইটে আলাদা) |
+| `NEXT_PUBLIC_SITE_URL` | `https://demo.aminsdev.com` |
+| `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASS`, `SSLCZ_IS_LIVE` | `docs/spg.md` দেখুন |
+| `DEMO_MODE` | ডেমোতে `true`, ক্লায়েন্টে `false` |
+| `HOSTNAME` | `0.0.0.0` |
+
+তৈরির পর পেজের উপরে virtualenv activate কমান্ড দেখাবে — সেখান থেকে পাথটি নোট করুন (deploy.yml-এ লাগে)।
+
+### ১.৪ SSH
+1. নিজের কম্পিউটারে key তৈরি: `ssh-keygen -t ed25519 -C "github-deploy" -f deploy_key` (পাসফ্রেজ খালি)।
+2. cPanel → **SSH Access** → **Manage SSH Keys** → **Import Key** → `deploy_key.pub` → **Authorize**।
+3. পরীক্ষা: `ssh -p 21098 -i deploy_key <cpanel_user>@<server_host>`
+4. Namecheap-এ SSH বন্ধ থাকলে সাপোর্টে চালু করতে বলুন।
+
+## ২. GitHub সেটআপ
+
+Repo → **Settings → Environments** → `demo` ও `production` তৈরি করুন। প্রতিটিতে **Environment secrets**:
+
+| Secret | উদাহরণ |
+| --- | --- |
+| `SSH_HOST` | `server123.web-hosting.com` |
+| `SSH_PORT` | `21098` |
+| `SSH_USER` | cPanel ইউজারনেম |
+| `SSH_PRIVATE_KEY` | `deploy_key` ফাইলের পুরো লেখা |
+| `APP_PATH` | `/home/<cpanel_user>/apps/demo-shop` |
+| `DATABASE_URL` | ১.১ থেকে |
+| `AUTH_SECRET` | ১.৩-এর মতো একই |
+
+`production` environment-এ **Required reviewers** চালু করুন — main-এ push হলেও আপনার অনুমোদন ছাড়া ডেপ্লয় হবে না।
+
+Branch protection (**Settings → Branches**): `main` ও `develop`-এ PR বাধ্যতামূলক, `CI / check` পাস না হলে merge নয়।
+
+## ৩. ডেপ্লয় করা
+
+```bash
+git checkout develop
+git merge feature/T2.3-product-form
+git push origin develop        # → demo.aminsdev.com
+```
+
+প্রোডাকশন: `develop` → `main` Pull Request → merge → অনুমোদন → ডেপ্লয়।
+হাতে চালাতে: GitHub → **Actions → Deploy to cPanel → Run workflow**।
+
+প্রথম ডেপ্লয়ের পর একবার seed (শুধু ডেমোতে):
+
+```bash
+ssh -p 21098 <user>@<host>
+cd ~/apps/demo-shop && source ~/nodevenv/apps/demo-shop/22/bin/activate
+npx -y tsx prisma/seed.ts
+```
+
+## ৪. যাচাই চেকলিস্ট
+
+- [ ] Actions-এ সব ধাপ সবুজ
+- [ ] সাইট খোলে, HTTPS লক দেখায়
+- [ ] `/login` → অ্যাডমিন লগইন → `/admin`
+- [ ] একটি টেস্ট অর্ডার (COD)
+- [ ] cPanel → Setup Node.js App-এ অ্যাপ "Started"
+
+## ৫. সমস্যা ও সমাধান
+
+| লক্ষণ | কারণ ও সমাধান |
+| --- | --- |
+| 503 / "Incomplete response" | অ্যাপ চালু হয়নি — cPanel-এ **Restart**; `~/apps/demo-shop/stderr.log` দেখুন |
+| `Cannot find module 'next'` | rsync অসম্পূর্ণ — `.next/standalone/node_modules` আছে কিনা দেখুন, আবার ডেপ্লয় |
+| CSS/ছবি লোড হয় না | `.next/static` ও `public` কপি হয়নি — deploy.yml-এর "Package" ধাপ দেখুন |
+| `P1000 Authentication failed` | `DATABASE_URL`-এ ইউজার/ডাটাবেসের নামে cPanel প্রিফিক্স বাদ পড়েছে |
+| `UntrustedHost` (Auth.js) | `trustHost: true` আছে কিনা (`src/auth.ts`) |
+| লগইনের পর আবার লগইন পেজ | `AUTH_SECRET` সার্ভার ও GitHub-এ আলাদা — একই করুন |
+| SSH ধাপে timeout | পোর্ট 21098, key Authorize করা হয়েছে কিনা |
+| মেমোরি শেষ হয়ে অ্যাপ বন্ধ | cPanel → Resource Usage দেখুন; ট্রাফিক বেশি হলে VPS |
+
+## ৬. রোলব্যাক
+
+1. GitHub → Actions → আগের সফল **Deploy** রান → **Re-run all jobs**।
+2. অথবা: `git revert <commit>` → push।
+3. migration ফেরানো যায় না — খারাপ migration ঠিক করতে নতুন migration লিখুন। ঝুঁকিপূর্ণ migration-এর আগে ব্যাকআপ নিন।
+
+## ৭. ব্যাকআপ
+
+- cPanel → **Backup** → দৈনিক স্বয়ংক্রিয় ব্যাকআপ চালু।
+- সাপ্তাহিক: `pg_dump -Fc "$DATABASE_URL" > backup-$(date +%F).dump` → নিজের কম্পিউটারে ডাউনলোড।
+- `public/uploads/` (পণ্যের ছবি) deploy.yml-এ rsync `--delete` থেকে বাদ দেওয়া আছে, কিন্তু cPanel ব্যাকআপে এটি অবশ্যই রাখুন।
+
+## ৮. নতুন ক্লায়েন্ট অনবোর্ডিং
+
+1. ক্লায়েন্টের ডোমেইন/হোস্টিং-এ ধাপ ১ (ডাটাবেস, SSL, Node.js App, SSH)।
+2. GitHub-এ নতুন Environment (যেমন `client-rahim-fashion`) + secrets।
+3. deploy.yml-এ সেই environment-এর জন্য job/ব্রাঞ্চ যোগ।
+4. প্রথম ডেপ্লয় → অ্যাডমিন অ্যাকাউন্ট তৈরি → সেটিংসে লোগো, রং, ডেলিভারি চার্জ।
+5. SSLCommerz লাইভ কী পেলে env-এ দিন, `SSLCZ_IS_LIVE=true`।
+6. ট্রেনিং সেশন + ইউজার ম্যানুয়াল হস্তান্তর।

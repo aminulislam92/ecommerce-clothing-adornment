@@ -1,0 +1,106 @@
+# 02 — ডাটাবেস ডিজাইন
+
+সোর্স অফ ট্রুথ: `prisma/schema.prisma`। এই ডক শুধু ব্যাখ্যা ও নিয়ম — স্কিমা বদলালে দুটোই আপডেট করুন।
+
+- ডাটাবেস: PostgreSQL 16 (লোকাল: Docker, পোর্ট 5433)
+- ORM: Prisma 7.10 (`@prisma/adapter-pg`)
+- ID: `cuid()` স্ট্রিং
+- টাকা: `Decimal(10, 2)` — কখনো `Float` নয়
+
+## মডেলের সম্পর্ক
+
+```
+User ─┬─< Address
+      ├─< Order ─┬─< OrderItem >── ProductVariant
+      │          ├─< Payment
+      │          └── Coupon
+      ├─< Review >── Product
+      ├─< WishlistItem >── Product
+      ├── Cart ─< CartItem >── ProductVariant
+      └─< Account / Session   (Auth.js — ভবিষ্যতের OAuth-এর জন্য)
+
+Category ─< Category (parent/children)
+Category ─< Product >── Brand
+Product ─< ProductVariant
+Product ─< ProductImage
+Setting   (key → JSON)
+```
+
+`─<` = এক-থেকে-অনেক, `──` = এক-থেকে-এক বা ঐচ্ছিক।
+
+## মডেল
+
+### User
+| ফিল্ড | টাইপ | নোট |
+| --- | --- | --- |
+| email | String? unique | lowercase-এ রাখা হয় |
+| phone | String? unique | `01XXXXXXXXX`; লগইনের মূল পরিচয় |
+| passwordHash | String? | bcrypt (cost 10) |
+| role | Role | CUSTOMER (ডিফল্ট), STAFF, MANAGER, ADMIN |
+| isBlocked | Boolean | true হলে লগইন ও সেশন দুটোই বন্ধ |
+
+রেজিস্ট্রেশনে সবসময় CUSTOMER। স্টাফ রোল শুধু অ্যাডমিন দেবে (AD-10)।
+
+### Address
+বিভাগ → জেলা → উপজেলা + পূর্ণ ঠিকানা। `isDefault` প্রতি ইউজারে একটি।
+
+### Category
+নেস্টেড (`parentId`)। `nameBn` বাংলা নাম, `slug` URL-এর জন্য unique। `sortOrder` দিয়ে মেনুর ক্রম।
+
+### Product / ProductVariant / ProductImage
+- `basePrice` আসল দাম, `salePrice` থাকলে সেটিই বিক্রয়মূল্য।
+- **স্টক থাকে ভ্যারিয়েন্টে**, পণ্যে নয়। সাইজ/কালার না থাকা পণ্যেও অন্তত একটি ভ্যারিয়েন্ট থাকবে।
+- `ProductVariant.price` null হলে পণ্যের দাম প্রযোজ্য।
+- `sku` ভ্যারিয়েন্টে unique।
+- ইনডেক্স: `[categoryId, isActive]` — ক্যাটাগরি পেজের কুয়েরির জন্য।
+
+### Cart / CartItem
+- গেস্ট: `sessionId` (কুকি), লগইন: `userId`। লগইনের পর গেস্ট কার্ট ইউজার কার্টে মার্জ হবে।
+- `[cartId, variantId]` unique — একই ভ্যারিয়েন্ট দুবার যোগ হলে quantity বাড়ে।
+
+### Order / OrderItem
+- `orderNumber`: `ORD-YYMMDD-XXXX` (`generateOrderNumber()`)।
+- `userId` ঐচ্ছিক — গেস্ট অর্ডারও হয়; কাস্টমারের তথ্য অর্ডারেই রাখা (`customerName`, `customerPhone`, `shippingAddress` JSON)।
+- `OrderItem`-এ `productName`, `variantInfo`, `unitPrice` **স্ন্যাপশট** — পণ্য পরে বদলালে বা মুছলেও পুরোনো অর্ডার ঠিক থাকে (`variantId` তখন null)।
+- `total = subtotal + deliveryCharge − discount` — সার্ভারে হিসাব।
+- ইনডেক্স: `[status, createdAt]` (অ্যাডমিন তালিকা), `[customerPhone]` (ট্র্যাকিং ও ফ্রড চেক)।
+
+**অর্ডার স্ট্যাটাসের ধারা**
+
+```
+PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED
+   │          │            │           └──→ RETURNED
+   └──────────┴────────────┴──→ CANCELLED
+```
+
+CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের স্টক ফেরত যোগ হবে।
+
+### Payment
+প্রতিটি পেমেন্ট চেষ্টা আলাদা রেকর্ড। `tranId` unique (আমাদের তৈরি), `valId` SSLCommerz-এর দেওয়া। `rawResponse`-এ গেটওয়ের পুরো উত্তর (ডিবাগের জন্য)। বিস্তারিত: `docs/spg.md`।
+
+### Coupon
+`type`: PERCENT বা FIXED। `minOrder`, `maxUses`, `usedCount`, `expiresAt`। অর্ডার সফল হলে `usedCount` বাড়ে (একই ট্রানজ্যাকশনে)।
+
+### Setting (white-label)
+| key | value (JSON) উদাহরণ |
+| --- | --- |
+| `site` | `{ name, phone, primaryColor, logo }` |
+| `delivery` | `{ insideDhaka: 70, outsideDhaka: 130 }` |
+| `payment` | `{ codEnabled, sslcommerzEnabled }` (কী থাকবে env-এ) |
+| `sms` | `{ enabled, provider, templates }` |
+
+গোপন কী (পাসওয়ার্ড, API key) **env-এ** থাকবে, Setting টেবিলে নয়।
+
+## নিয়ম
+
+1. স্কিমা বদল: `schema.prisma` এডিট → `npm run db:migrate -- --name <বর্ণনা>` → migration ফাইল commit।
+2. প্রোডাকশনে শুধু `prisma migrate deploy` (CI করে) — `db push` বা `migrate reset` কখনো নয়।
+3. স্টক কমানো/বাড়ানো ও অর্ডার তৈরি একই `prisma.$transaction`-এ।
+4. ফিল্ড মুছতে হলে আগে কোড থেকে ব্যবহার সরান, পরের রিলিজে কলাম মুছুন।
+5. seed (`prisma/seed.ts`) সবসময় `upsert` — বারবার চালালেও ডুপ্লিকেট হবে না।
+
+## Migration ইতিহাস
+
+| নাম | কী |
+| --- | --- |
+| `0001_init` | প্রাথমিক স্কিমা (১৫টি মডেল, ৫টি enum) |
