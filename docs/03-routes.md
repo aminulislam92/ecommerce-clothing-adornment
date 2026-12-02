@@ -45,6 +45,23 @@
 | `/admin/orders` | অর্ডার তালিকা (`?status=&q=&from=&to=`) | `orders:view` | ৪ | ⏳ |
 | `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৪ | ⏳ |
 | `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ⏳ |
+| `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ⏳ |
+| `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ⏳ |
+| `/admin/courier` | কুরিয়ার অর্ডার ও স্ট্যাটাস টাইমলাইন | `orders:view` | ৪ | ⏳ |
+| `/admin/reports/courier` | কুরিয়ার সেটেলমেন্ট | `reports:view` | ৪ | ⏳ |
+| `/admin/reports/stock` | স্টক রিপোর্ট (পণ্য/ভ্যারিয়েন্ট/ক্যাটাগরি/ব্র্যান্ড) | `reports:view` | ৪ | ⏳ |
+| `/admin/reports/products` | লাভজনক বনাম ঝুঁকিপূর্ণ পণ্য | `reports:view` | ৪ | ⏳ |
+| `/admin/inbox` | ওমনিচ্যানেল ইনবক্স + AI | `orders:update` | ৭ | ⏳ |
+| `/admin/orders/incomplete` | Incomplete (অ্যাবান্ডনড) চেকআউট | `orders:view` | ৪ | ⏳ |
+| `/admin/orders/[id]/label` | কুরিয়ার লেবেল প্রিন্ট | `orders:view` | ৪ | ⏳ |
+| `/admin/complaints` | কমপ্লেইন | `orders:update` | ৬ | ⏳ |
+| `/admin/expenses` | খরচ | `reports:view` | ৬ | ⏳ |
+| `/admin/reports/team` | টিম পারফরম্যান্স ও ইউজার অ্যাক্টিভিটি | `reports:view` | ৬ | ⏳ |
+| `/admin/finance` | বিজনেস সামারি ও ফাইন্যান্সিয়াল হেলথ (P&L, ক্যাশ-ব্যাংক, পাওনা-দেনা) | `reports:view` | ৮ | ⏳ |
+| `/admin/purchases`, `/admin/suppliers` | ক্রয় ও সাপ্লায়ার | `products:edit` | ৮ | ⏳ |
+| `/admin/pos` | POS | `orders:update` | ৮ | ⏳ |
+| `/admin/hrm/*` | কর্মী, অ্যাটেনডেন্স, পে-রোল | নতুন `hrm:manage` | ৮ | ⏳ |
+| `/attendance` | কর্মীর মোবাইল চেক-ইন/আউট (সেলফি + GPS) | 👤 স্টাফ | ৮ | ⏳ |
 | `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ⏳ |
 | `/admin/customers/[id]` | কাস্টমারের বিস্তারিত | `customers:view` | ৪ | ⏳ |
 | `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ⏳ |
@@ -67,7 +84,8 @@
 | POST | `/api/payment/spg/ipn` | SPG সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
 | POST | `/api/upload` | ছবি আপলোড (`products:edit`) → `{ url }` | ২ | ✅ |
 | GET | `/uploads/[...path]` | আপলোড করা ছবি সার্ভ (১ বছর ক্যাশ) | ২ | ✅ |
-| POST | `/api/webhooks/courier` | কুরিয়ার স্ট্যাটাস আপডেট | ৬ | ⏳ |
+| POST | `/api/webhooks/courier/[provider]` | কুরিয়ার স্ট্যাটাস আপডেট (Steadfast, Pathao) — সিক্রেট যাচাই | ৪ | ⏳ |
+| GET/POST | `/api/webhooks/meta` | Facebook/Instagram/WhatsApp মেসেজ ও কমেন্ট | ৭ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |
 
 পেমেন্ট রুটের বিস্তারিত: SSLCommerz — `docs/sslcommerz.md`, সোনালী SPG — `docs/spg.md`।
@@ -82,7 +100,7 @@
 | `account.ts` | `updateProfile`, `saveAddress`, `toggleWishlist` | 👤 | ⏳ |
 | `admin/products.ts` | `saveProduct`, `setProductFlag`, `deleteProduct` (অর্ডার থাকলে নিষ্ক্রিয়) | `products:edit` | ✅ |
 | `admin/categories.ts` | `saveCategory`, `deleteCategory`, `saveBrand`, `deleteBrand` | `products:edit` | ✅ |
-| `admin/orders.ts` | `updateOrderStatus`, `bookCourier` | `orders:update` | ⏳ |
+| `admin/orders.ts` | `createManualOrder`, `updateOrder`, `updateOrderStatus`, `addOrderNote`, `receiveReturn`, `bookCourier` | `orders:update` | ⏳ |
 | `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
 | `admin/coupons.ts` | কুপন CRUD | `coupons:manage` | ⏳ |
 | `admin/staff.ts` | `createStaff`, `changeRole` | `staff:manage` | ⏳ |

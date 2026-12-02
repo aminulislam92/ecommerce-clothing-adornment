@@ -93,6 +93,35 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 
 গোপন কী (পাসওয়ার্ড, API key) **env-এ** থাকবে, Setting টেবিলে নয়।
 
+## পরিকল্পিত স্কিমা পরিবর্তন (অর্ডার অপারেশন — ফেজ ৩/৪)
+
+| পরিবর্তন | কারণ | PRD |
+| --- | --- | --- |
+| `OrderStatus`-এ `ON_HOLD` | হোল্ড অর্ডার | OP-03 |
+| `OrderStatus`-এ `RETURN_PENDING` (কুরিয়ার ফেরত পাঠাচ্ছে) ও `RETURNED` (দোকানে বুঝে পাওয়া) আলাদা | রিটার্ন রিসিভ | OP-07 |
+| `enum OrderSource { WEBSITE FACEBOOK MESSENGER WHATSAPP PHONE INSTAGRAM TIKTOK OTHER }` + `Order.source` | উৎসভিত্তিক রিপোর্ট | OP-02 |
+| `Order.createdById` (স্টাফ) | ম্যানুয়াল অর্ডার কে তুলেছে | OP-01 |
+| `OrderItem.discount` | লাইনভিত্তিক ছাড় | OP-01 |
+| `model OrderNote { orderId, authorId, type (STAFF/SALE), body, createdAt }` | দুই ধরনের নোট | OP-05 |
+| `model OrderActivity { orderId, actorId?, action, data Json, createdAt }` | অ্যাক্টিভিটি লগ | OP-06 |
+| `model CourierShipment { orderId, courier, consignmentId, trackingCode, status, codAmount, deliveryFee, paidAmount, paidAt }` | পার্সেল ও সেটেলমেন্ট | OP-08, OP-09 |
+| `model CourierEvent { shipmentId, status, raw Json, occurredAt }` | webhook টাইমলাইন | OP-08 |
+| `model StockMovement { variantId, type (PURCHASE/SALE/RETURN/ADJUST), quantity, refOrderId?, note, createdById, createdAt }` | স্টক রিপোর্ট ও অডিট | RP-04 |
+| `ProductVariant.costPrice Decimal?` | লাভ হিসাব | RP-05 |
+| `model FraudCheckCache { phone, courier, total, delivered, returned, checkedAt }` | কুরিয়ার API-তে বারবার কল না করা | OP-10 |
+| `OrderStatus`-এ `PACKING`, `PRE_COURIER`, `PARTIAL`, `EXCHANGE`; `Order.isIncomplete` বা আলাদা `IncompleteCheckout` মডেল | স্ট্যাটাস ট্যাব, অ্যাবান্ডনড চেকআউট | OP-13, OP-16 |
+| `Order.paidAmount`, `Order.dueAmount` + `Payment`-এ ম্যানুয়াল/অগ্রিম পেমেন্ট (bKash/Nagad নম্বর, ট্রানজ্যাকশন ID) | আংশিক/অগ্রিম পেমেন্ট | OP-15 |
+| `model Complaint { orderId?, customerId, subject, status, assignedToId }` | কমপ্লেইন | OP-21 |
+| ফেজ ৭: `Channel`, `Conversation`, `Message` মডেল | ওমনিচ্যানেল ইনবক্স | AI-01 |
+| ফেজ ৬/৮: `Account` (ক্যাশ/ব্যাংক/MFS), `Transaction`, `Expense`, `ExpenseCategory` | হিসাব ও P&L | BM-01–BM-04 |
+| ফেজ ৬/৮: `Supplier`, `Purchase`, `PurchaseItem` | ক্রয় | BM-05 |
+| ফেজ ৮: `Warehouse` + `StockLevel { variantId, warehouseId, qty }` (তখন `ProductVariant.stock` সরানো) | মাল্টি-ওয়্যারহাউস | BM-06 |
+| ফেজ ৮: `Employee`, `Department`, `Attendance { selfieUrl, lat, lng, status }`, `OfficeLocation { lat, lng, radiusM }`, `Payroll` | HRM | BM-10, BM-11 |
+
+> নোট: Auth.js-এর `Account` টেবিলের সাথে নামের সংঘর্ষ এড়াতে হিসাবের মডেলের নাম হবে `LedgerAccount`।
+
+এগুলো একসাথে নয় — যে টাস্কে লাগবে সেই টাস্কের migration-এ যোগ হবে।
+
 ## নিয়ম
 
 1. স্কিমা বদল: `schema.prisma` এডিট → `npm run db:migrate -- --name <বর্ণনা>` → migration ফাইল commit।
