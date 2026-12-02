@@ -1,0 +1,18 @@
+# লোকাল ডেভেলপমেন্টের PostgreSQL — চালু: npm run db:up
+# পোর্ট 5433 দেওয়া হয়েছে, যাতে Windows-এ ইনস্টল করা PostgreSQL (5432)-এর সাথে সংঘর্ষ না হয়
+services:
+  db:
+    image: postgres:16
+    container_name: ecommerce-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ecommerce
+    ports:
+      - "5433:5432"
+    volumes:
+      - ecommerce-pgdata:/var/lib/postgresql/data
+
+volumes:
+  ecommerce-pgdata:

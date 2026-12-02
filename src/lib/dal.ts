@@ -1,0 +1,42 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { can, isStaff, type Permission } from "@/lib/permissions";
+
+// Data Access Layer — সার্ভারে ইউজার যাচাইয়ের একমাত্র জায়গা।
+// proxy.ts শুধু প্রথম ধাপের ফিল্টার; প্রতিটি পেজ ও Server Action এখানকার ফাংশন দিয়ে আবার যাচাই করবে।
+
+/** লগইন করা থাকলে ইউজার, না থাকলে null */
+export async function getCurrentUser() {
+  const session = await auth();
+  if (!session?.user?.id) return null;
+
+  // টোকেন থাকলেও ডাটাবেস থেকে আবার দেখা হয় — ব্লক বা রোল বদলালে সাথে সাথে কার্যকর হবে
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, name: true, email: true, phone: true, role: true, isBlocked: true },
+  });
+  if (!user || user.isBlocked) return null;
+  return user;
+}
+
+/** লগইন বাধ্যতামূলক */
+export async function requireUser(callbackUrl = "/account") {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  return user;
+}
+
+/** অ্যাডমিন প্যানেলের জন্য: STAFF, MANAGER বা ADMIN */
+export async function requireStaff(callbackUrl = "/admin") {
+  const user = await requireUser(callbackUrl);
+  if (!isStaff(user.role)) redirect("/");
+  return user;
+}
+
+/** নির্দিষ্ট permission ছাড়া ঢোকা যাবে না */
+export async function requirePermission(permission: Permission) {
+  const user = await requireStaff();
+  if (!can(user.role, permission)) redirect("/admin/no-access");
+  return user;
+}

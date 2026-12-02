@@ -1,0 +1,68 @@
+name: Deploy to cPanel
+
+# develop → ডেমো সার্ভার, main → প্রোডাকশন
+# প্রতিটি GitHub Environment-এ (demo / production) এই secrets দিন:
+#   SSH_HOST, SSH_USER, SSH_PORT (Namecheap: 21098), SSH_PRIVATE_KEY,
+#   APP_PATH (যেমন /home/user/apps/demo-store), DATABASE_URL, AUTH_SECRET
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'demo' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build (standalone)
+        run: npm run build
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+
+      - name: Package standalone output
+        run: |
+          cp -r public .next/standalone/
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/
+          # সার্ভারে migration চালানোর জন্য prisma ফাইলগুলো সাথে নেওয়া
+          cp -r prisma prisma7.config.ts .next/standalone/
+
+      - name: Upload to server (rsync over SSH)
+        uses: burnett01/rsync-deployments@7.0.1
+        with:
+          switches: -avz --delete --exclude=".env" --exclude="tmp/"
+          path: .next/standalone/
+          remote_path: ${{ secrets.APP_PATH }}
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Migrate database & restart app
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd ${{ secrets.APP_PATH }}
+            # cPanel Node.js App-এর virtualenv চালু (পাথ cPanel-এর "Setup Node.js App" পেজে দেখা যায়)
+            source ~/nodevenv/$(basename ${{ secrets.APP_PATH }})/22/bin/activate 2>/dev/null || true
+            DATABASE_URL="${{ secrets.DATABASE_URL }}" npx -y prisma@7.10.1 migrate deploy
+            mkdir -p tmp && touch tmp/restart.txt
+            echo "✅ Deployed ${{ github.sha }}"
