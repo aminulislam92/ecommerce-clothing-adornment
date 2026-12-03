@@ -1,17 +1,22 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Plus } from "lucide-react";
 import { requireStaff } from "@/lib/dal";
 import { can, type Permission } from "@/lib/permissions";
+import { getSite } from "@/lib/catalog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { AdminMobileMenu, AdminSidebar } from "@/components/admin/admin-nav";
 
+// ক্রম: এক-মালিকানা দোকানে সবচেয়ে বেশি লাগে অর্ডার ও পণ্য
 const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin", label: "ড্যাশবোর্ড", permission: "dashboard:view" },
+  { href: "/admin/orders", label: "অর্ডার", permission: "orders:view" },
   { href: "/admin/products", label: "পণ্য", permission: "products:view" },
   { href: "/admin/categories", label: "ক্যাটাগরি", permission: "products:edit" },
   { href: "/admin/brands", label: "ব্র্যান্ড", permission: "products:edit" },
-  { href: "/admin/orders", label: "অর্ডার", permission: "orders:view" },
   { href: "/admin/customers", label: "কাস্টমার", permission: "customers:view" },
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },
   { href: "/admin/settings", label: "সেটিংস", permission: "settings:manage" },
@@ -29,30 +34,31 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
 
 // সার্ভারে দ্বিতীয়বার যাচাই — proxy.ts বাইপাস হলেও স্টাফ ছাড়া কেউ ঢুকতে পারবে না
 async function AdminShell({ children }: { children: React.ReactNode }) {
+  // ক্রম জরুরি: আগে requireStaff (কুকি পড়ে, তাই রিকোয়েস্ট-টাইম), তারপর DB — একসাথে চালালে বিল্ডের সময় DB-তে যেত
   const user = await requireStaff();
-  const items = nav.filter((item) => can(user.role, item.permission));
+  const site = await getSite();
+  const items = nav.filter((item) => can(user.role, item.permission)).map(({ href, label }) => ({ href, label }));
 
   return (
     <div className="flex min-h-screen">
-      <aside className="w-60 shrink-0 border-r bg-muted/40 p-4">
-        <Link href="/admin" className="mb-6 block text-lg font-bold">
-          Admin
-        </Link>
-        <nav className="flex flex-col gap-1">
-          {items.map((item) => (
-            <Link key={item.href} href={item.href} className="rounded-md px-3 py-2 text-sm hover:bg-muted">
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <div className="flex flex-1 flex-col">
-        <header className="flex h-14 items-center justify-end gap-3 border-b px-6">
-          <span className="text-sm">{user.name}</span>
-          <Badge variant="secondary">{roleLabel[user.role]}</Badge>
-          <LogoutButton />
+      <AdminSidebar items={items} shopName={site.name} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
+          <AdminMobileMenu items={items} shopName={site.name} />
+          <span className="truncate font-semibold md:hidden">{site.name}</span>
+          <div className="ml-auto flex items-center gap-2">
+            {can(user.role, "products:edit") ? (
+              <Button size="sm" nativeButton={false} render={<Link href="/admin/products/new" />}>
+                <Plus /> <span className="hidden sm:inline">নতুন পণ্য</span>
+              </Button>
+            ) : null}
+            <span className="hidden text-sm sm:inline">{user.name}</span>
+            {/* এক-মালিকানা দোকানে সবাই অ্যাডমিন — রোল ব্যাজ শুধু স্টাফ/ম্যানেজারের জন্য */}
+            {user.role !== "ADMIN" ? <Badge variant="secondary">{roleLabel[user.role]}</Badge> : null}
+            <LogoutButton />
+          </div>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </div>
     </div>
   );
@@ -61,7 +67,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
 function AdminSkeleton() {
   return (
     <div className="flex min-h-screen">
-      <Skeleton className="w-60 rounded-none" />
+      <Skeleton className="hidden w-60 rounded-none md:block" />
       <div className="flex-1 p-6">
         <Skeleton className="h-8 w-48" />
       </div>

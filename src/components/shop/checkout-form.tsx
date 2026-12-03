@@ -1,0 +1,399 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Banknote, Lock } from "lucide-react";
+import { placeOrder, previewCoupon } from "@/actions/checkout";
+import { DISTRICTS, DIVISIONS, zoneFor } from "@/data/bd-districts";
+import { checkoutSchema } from "@/validations/checkout";
+import { computeTotals, deliveryChargeFor, ZONE_LABEL, type DeliveryRates } from "@/lib/pricing";
+import { formatBDT } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+type Line = {
+  id: string;
+  title: string;
+  variantInfo: string | null;
+  price: number;
+  quantity: number;
+  image: string | null;
+};
+type Errors = Record<string, string[] | undefined>;
+
+// বিভাগ অনুযায়ী গ্রুপ করা জেলা — নেটিভ <select>, মোবাইলে সবচেয়ে সহজ
+const GROUPS = Object.entries(DIVISIONS).map(([key, bn]) => ({
+  label: `${bn} বিভাগ`,
+  districts: DISTRICTS.filter((d) => d.division === key),
+}));
+
+function FieldError({ id, errors }: { id: string; errors?: string[] }) {
+  return errors?.length ? (
+    <p id={id} className="text-destructive text-sm">
+      {errors[0]}
+    </p>
+  ) : null;
+}
+
+export function CheckoutForm({
+  lines,
+  rates,
+  defaults,
+}: {
+  lines: Line[];
+  rates: DeliveryRates;
+  defaults: { name: string; phone: string };
+}) {
+  const [district, setDistrict] = useState("");
+  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">("");
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const [checkingCoupon, startCoupon] = useTransition();
+
+  const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
+  const zone = district ? zoneFor(district, dhakaArea || undefined) : null;
+  const needsDhakaArea = district === "Dhaka" && !dhakaArea;
+  const delivery = zone && !needsDhakaArea ? deliveryChargeFor(zone, rates) : null;
+  const totals = computeTotals(subtotal, delivery ?? 0, coupon?.discount ?? 0);
+
+  function applyCoupon() {
+    startCoupon(async () => {
+      const res = await previewCoupon(couponInput);
+      if (res.ok) {
+        setCoupon({ code: res.code, discount: res.discount });
+        setErrors((e) => ({ ...e, couponCode: undefined }));
+        toast.success(`কুপন প্রয়োগ হয়েছে — ${formatBDT(res.discount)} ছাড়`);
+      } else {
+        setCoupon(null);
+        setErrors((e) => ({ ...e, couponCode: [res.error] }));
+      }
+    });
+  }
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const input = {
+      name: String(fd.get("name") ?? ""),
+      phone: String(fd.get("phone") ?? ""),
+      district,
+      dhakaArea: district === "Dhaka" ? dhakaArea || undefined : undefined,
+      area: String(fd.get("area") ?? ""),
+      address: String(fd.get("address") ?? ""),
+      note: String(fd.get("note") ?? ""),
+      couponCode: coupon?.code ?? "",
+      paymentMethod: "COD" as const,
+    };
+    const check = checkoutSchema.safeParse(input);
+    if (!check.success) {
+      const fe: Errors = {};
+      for (const i of check.error.issues) (fe[String(i.path[0])] ??= []).push(i.message);
+      setErrors(fe);
+      setFormError("লাল চিহ্নিত ঘরগুলো ঠিক করুন");
+      document
+        .querySelector<HTMLElement>(`[name="${String(check.error.issues[0].path[0])}"]`)
+        ?.focus();
+      return;
+    }
+    setErrors({});
+    setFormError("");
+    startTransition(async () => {
+      const res = await placeOrder(input);
+      // সফল হলে সার্ভার নিজেই সাকসেস পেজে নিয়ে যায়
+      if (res && !res.ok) {
+        setErrors(res.fieldErrors ?? {});
+        setFormError(res.error);
+        toast.error(res.error);
+      }
+    });
+  }
+
+  const inputCls = (name: string) => (errors[name]?.length ? "border-destructive" : "");
+  const described = (name: string) => (errors[name]?.length ? `${name}-error` : undefined);
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      onChange={(e) => {
+        // ঠিক করার সাথে সাথে ওই ঘরের লাল দাগ চলে যায়
+        const name = (e.target as unknown as { name?: string }).name;
+        if (name && errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
+      }}
+      noValidate
+      className="grid gap-6 md:grid-cols-[1fr_20rem] md:items-start"
+    >
+      <div className="grid gap-5">
+        <section className="bg-background grid gap-4 rounded-2xl border p-4">
+          <h2 className="font-display text-lg font-bold">ডেলিভারির ঠিকানা</h2>
+          <div className="grid gap-2">
+            <Label htmlFor="name">আপনার নাম</Label>
+            <Input
+              id="name"
+              name="name"
+              autoComplete="name"
+              defaultValue={defaults.name}
+              className={cn("h-11", inputCls("name"))}
+              aria-invalid={!!errors.name}
+              aria-describedby={described("name")}
+            />
+            <FieldError id="name-error" errors={errors.name} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="phone">মোবাইল নম্বর</Label>
+            <Input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="01XXXXXXXXX"
+              defaultValue={defaults.phone}
+              className={cn("h-11", inputCls("phone"))}
+              aria-invalid={!!errors.phone}
+              aria-describedby={described("phone") ?? "phone-hint"}
+            />
+            <p id="phone-hint" className="text-muted-foreground text-xs">
+              এই নম্বরে ফোন করে অর্ডার কনফার্ম করা হবে
+            </p>
+            <FieldError id="phone-error" errors={errors.phone} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="district">জেলা</Label>
+            <select
+              id="district"
+              name="district"
+              value={district}
+              onChange={(e) => {
+                setDistrict(e.target.value);
+                setDhakaArea("");
+              }}
+              aria-invalid={!!errors.district}
+              aria-describedby={described("district")}
+              className={cn(
+                "border-input h-11 rounded-lg border bg-transparent px-3 text-base md:text-sm",
+                inputCls("district"),
+              )}
+            >
+              <option value="">জেলা বাছাই করুন</option>
+              {GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.districts.map((d) => (
+                    <option key={d.name} value={d.name}>
+                      {d.nameBn}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <FieldError id="district-error" errors={errors.district} />
+          </div>
+
+          {district === "Dhaka" ? (
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 text-sm font-medium">ঢাকার কোন দিকে?</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    ["city", "ঢাকা সিটির ভেতরে", rates.deliveryInsideDhaka],
+                    ["outskirts", "আশেপাশে (সাভার, কেরানীগঞ্জ, আশুলিয়া...)", rates.deliverySubDhaka],
+                  ] as const
+                ).map(([value, label, fee]) => (
+                  <label
+                    key={value}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm",
+                      dhakaArea === value && "border-brand bg-brand/5",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="dhakaArea"
+                      value={value}
+                      checked={dhakaArea === value}
+                      onChange={() => setDhakaArea(value)}
+                      className="accent-brand mt-0.5"
+                    />
+                    <span>
+                      {label}
+                      <span className="text-muted-foreground block text-xs">
+                        ডেলিভারি {formatBDT(fee)}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <FieldError id="dhakaArea-error" errors={errors.dhakaArea} />
+            </fieldset>
+          ) : null}
+
+          <div className="grid gap-2">
+            <Label htmlFor="area">থানা / উপজেলা / এলাকা</Label>
+            <Input
+              id="area"
+              name="area"
+              placeholder="যেমন: মিরপুর ১০, সদর"
+              className={cn("h-11", inputCls("area"))}
+              aria-invalid={!!errors.area}
+              aria-describedby={described("area")}
+            />
+            <FieldError id="area-error" errors={errors.area} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="address">পূর্ণ ঠিকানা</Label>
+            <Textarea
+              id="address"
+              name="address"
+              rows={2}
+              autoComplete="street-address"
+              placeholder="বাসা/হোল্ডিং, রোড, গ্রাম/মহল্লা"
+              className={inputCls("address")}
+              aria-invalid={!!errors.address}
+              aria-describedby={described("address")}
+            />
+            <FieldError id="address-error" errors={errors.address} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="note">বিশেষ নির্দেশনা (ঐচ্ছিক)</Label>
+            <Textarea id="note" name="note" rows={2} placeholder="যেমন: বিকেলে ফোন দেবেন" />
+          </div>
+        </section>
+
+        <section className="bg-background grid gap-3 rounded-2xl border p-4">
+          <h2 className="font-display text-lg font-bold">পেমেন্ট</h2>
+          <label className="border-brand bg-brand/5 flex items-center gap-3 rounded-xl border p-3">
+            <input
+              type="radio"
+              name="paymentMethod"
+              value="COD"
+              defaultChecked
+              className="accent-brand"
+            />
+            <Banknote className="text-brand size-5" />
+            <span className="text-sm">
+              <span className="font-medium">ক্যাশ অন ডেলিভারি</span>
+              <span className="text-muted-foreground block text-xs">পণ্য হাতে পেয়ে টাকা দিন</span>
+            </span>
+          </label>
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
+            <Lock className="size-3.5" /> অনলাইন পেমেন্ট (কার্ড/বিকাশ/নগদ) শীঘ্রই আসছে
+          </p>
+        </section>
+      </div>
+
+      <aside className="bg-background grid gap-3 rounded-2xl border p-4 md:sticky md:top-24">
+        <h2 className="font-display text-lg font-bold">অর্ডারের সারাংশ</h2>
+        <ul className="grid gap-3">
+          {lines.map((l) => (
+            <li key={l.id} className="flex gap-3 text-sm">
+              <span className="bg-shelf relative size-12 shrink-0 overflow-hidden rounded-lg">
+                {l.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={l.image} alt="" className="size-full object-cover" />
+                ) : null}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-1">{l.title}</span>
+                <span className="text-muted-foreground text-xs">
+                  {l.variantInfo ? `${l.variantInfo} · ` : ""}
+                  {l.quantity} × {formatBDT(l.price)}
+                </span>
+              </span>
+              <span className="font-medium">{formatBDT(l.price * l.quantity)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="grid gap-1.5 border-t pt-3">
+          <div className="flex gap-2">
+            <Input
+              aria-label="কুপন কোড"
+              placeholder="কুপন কোড"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyCoupon();
+                }
+              }}
+              className="h-10 uppercase"
+              aria-invalid={!!errors.couponCode}
+              aria-describedby={described("couponCode")}
+            />
+            <button
+              type="button"
+              onClick={applyCoupon}
+              disabled={checkingCoupon || !couponInput}
+              className="h-10 shrink-0 rounded-lg border px-3 text-sm font-medium disabled:opacity-50"
+            >
+              {checkingCoupon ? "..." : "প্রয়োগ"}
+            </button>
+          </div>
+          <FieldError id="couponCode-error" errors={errors.couponCode} />
+        </div>
+
+        <dl className="grid gap-1.5 border-t pt-3 text-sm">
+          <div className="flex justify-between">
+            <dt>সাবটোটাল</dt>
+            <dd>{formatBDT(totals.subtotal)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>
+              ডেলিভারি
+              {zone && !needsDhakaArea ? (
+                <span className="text-muted-foreground text-xs"> ({ZONE_LABEL[zone]})</span>
+              ) : null}
+            </dt>
+            <dd>
+              {delivery === null ? (
+                <span className="text-muted-foreground text-xs">জেলা বাছাই করুন</span>
+              ) : (
+                formatBDT(delivery)
+              )}
+            </dd>
+          </div>
+          {coupon ? (
+            <div className="flex justify-between text-emerald-700">
+              <dt>
+                ছাড় ({coupon.code}){" "}
+                <button
+                  type="button"
+                  className="text-muted-foreground text-xs underline"
+                  onClick={() => setCoupon(null)}
+                >
+                  বাদ দিন
+                </button>
+              </dt>
+              <dd>−{formatBDT(totals.discount)}</dd>
+            </div>
+          ) : null}
+          <div className="flex justify-between border-t pt-2 text-base font-bold">
+            <dt>মোট</dt>
+            <dd>{formatBDT(totals.total)}</dd>
+          </div>
+        </dl>
+
+        {formError ? (
+          <p role="alert" className="bg-destructive/10 text-destructive rounded-lg p-3 text-sm">
+            {formError}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          disabled={pending}
+          className="bg-brand text-brand-ink h-12 rounded-full font-semibold disabled:opacity-60"
+        >
+          {pending ? "অর্ডার হচ্ছে..." : `অর্ডার কনফার্ম করুন · ${formatBDT(totals.total)}`}
+        </button>
+        <p className="text-muted-foreground text-center text-xs">
+          অর্ডারের পর আমরা ফোন করে কনফার্ম করব
+        </p>
+      </aside>
+    </form>
+  );
+}

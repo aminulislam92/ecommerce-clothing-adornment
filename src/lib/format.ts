@@ -8,8 +8,10 @@ export function formatBDT(amount: number | string | { toString(): string }) {
 export const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
 
 // অর্ডার নম্বর: ORD-251203-4821
+// তারিখ বাংলাদেশ সময়ে (UTC+6) — রাত ১২টার পরের অর্ডার যেন আগের দিনের নম্বর না পায়
 export function generateOrderNumber(date = new Date()) {
-  const ymd = date.toISOString().slice(2, 10).replaceAll("-", "");
+  const dhaka = new Date(date.getTime() + 6 * 60 * 60 * 1000);
+  const ymd = dhaka.toISOString().slice(2, 10).replaceAll("-", "");
   const rand = Math.floor(1000 + Math.random() * 9000);
   return `ORD-${ymd}-${rand}`;
 }

@@ -23,7 +23,11 @@ async function Home() {
     getCategoryTree(),
     getCategoryCovers(),
   ]);
-  const heroImages = [...data.featured, ...data.latest].filter((p) => p.image).slice(0, 3);
+  // হিরোতে তিনটি আলাদা ক্যাটাগরির ছবি
+  const seen = new Set<string>();
+  const heroImages = [...data.featured, ...data.latest]
+    .filter((p) => p.image && !seen.has(p.categoryId) && seen.add(p.categoryId))
+    .slice(0, 3);
 
   return (
     <div className="mx-auto max-w-6xl md:px-4">
@@ -36,13 +40,18 @@ async function Home() {
           <p className="text-muted-foreground mt-4 max-w-md">
             সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য দেখে, মিলিয়ে তারপর মূল্য পরিশোধ করুন।
           </p>
-          <dl className="mt-6 flex flex-wrap gap-3 text-sm">
-            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-4 py-2">
+          <dl className="mt-6 flex flex-wrap gap-2 text-sm">
+            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
               <Truck className="text-brand size-4" />
               <dt>ঢাকার ভেতরে</dt>
               <dd className="font-semibold">{formatBDT(site.deliveryInsideDhaka)}</dd>
             </div>
-            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-4 py-2">
+            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
+              <Truck className="text-brand size-4" />
+              <dt>ঢাকার আশেপাশে</dt>
+              <dd className="font-semibold">{formatBDT(site.deliverySubDhaka)}</dd>
+            </div>
+            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
               <Truck className="text-brand size-4" />
               <dt>ঢাকার বাইরে</dt>
               <dd className="font-semibold">{formatBDT(site.deliveryOutsideDhaka)}</dd>

@@ -21,12 +21,32 @@ enum Role {
 
 enum OrderStatus {
   PENDING
+  ON_HOLD // কাস্টমার পরে নেবে / টাকার অপেক্ষা
   CONFIRMED
   PROCESSING
   SHIPPED
   DELIVERED
   CANCELLED
   RETURNED
+}
+
+// ঢাকা থেকে কুরিয়ার: চার্জ সাইট সেটিংস `delivery`-তে
+enum DeliveryZone {
+  INSIDE_DHAKA
+  SUB_DHAKA // সাভার, কেরানীগঞ্জ, গাজীপুর, নারায়ণগঞ্জ ইত্যাদি
+  OUTSIDE_DHAKA
+}
+
+// অর্ডার কোথা থেকে এসেছে — ম্যানুয়াল অর্ডার ও রিপোর্টের জন্য
+enum OrderSource {
+  WEBSITE
+  FACEBOOK
+  MESSENGER
+  WHATSAPP
+  PHONE
+  INSTAGRAM
+  TIKTOK
+  OTHER
 }
 
 enum PaymentMethod {
@@ -155,6 +175,8 @@ model Product {
   nameBn      String?
   slug        String   @unique
   description String?
+  // পণ্যের বৈশিষ্ট্য: [{ "label": "কাপড়", "value": "সুতি" }, …] — কাপড়, ঝুল, ম্যাটেরিয়াল, মেয়াদ ইত্যাদি
+  specs       Json     @default("[]")
   basePrice   Decimal  @db.Decimal(10, 2)
   salePrice   Decimal? @db.Decimal(10, 2)
   isActive    Boolean  @default(true)
@@ -261,6 +283,8 @@ model Order {
   status        OrderStatus   @default(PENDING)
   paymentMethod PaymentMethod @default(COD)
   paymentStatus PaymentStatus @default(UNPAID)
+  source        OrderSource   @default(WEBSITE)
+  deliveryZone  DeliveryZone  @default(OUTSIDE_DHAKA)
 
   customerName    String
   customerPhone   String

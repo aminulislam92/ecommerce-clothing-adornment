@@ -67,7 +67,7 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
         value={q}
         autoFocus={autoFocus}
         autoComplete="off"
-        placeholder="পণ্য খুঁজুন — যেমন পাঞ্জাবি, শাড়ি, ইয়ারবাড"
+        placeholder="কী খুঁজছেন? যেমন থ্রি-পিস, জামদানি, ঝুমকা"
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}

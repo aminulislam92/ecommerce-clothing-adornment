@@ -19,6 +19,7 @@ export type SiteInfo = {
   logo: string | null;
   address: string | null;
   deliveryInsideDhaka: number;
+  deliverySubDhaka: number; // সাভার, গাজীপুর, নারায়ণগঞ্জ, কেরানীগঞ্জ
   deliveryOutsideDhaka: number;
 };
 
@@ -32,6 +33,7 @@ export type ProductCard = {
   discount: number | null; // %
   image: string | null;
   inStock: boolean;
+  categoryId: string;
 };
 
 export type CategoryNode = {
@@ -75,6 +77,7 @@ export async function getSite(): Promise<SiteInfo> {
     logo: str(site.logo),
     address: str(site.address),
     deliveryInsideDhaka: Number(delivery.insideDhaka ?? 70),
+    deliverySubDhaka: Number(delivery.subDhaka ?? 100),
     deliveryOutsideDhaka: Number(delivery.outsideDhaka ?? 130),
   };
 }
@@ -138,6 +141,7 @@ const cardSelect = {
   salePrice: true,
   minPrice: true,
   totalStock: true,
+  categoryId: true,
   images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
 } satisfies Prisma.ProductSelect;
 
@@ -157,6 +161,7 @@ function toCard(p: CardRow): ProductCard {
     discount: compareAt ? Math.round((1 - price / compareAt) * 100) : null,
     image: p.images[0]?.url ?? null,
     inStock: p.totalStock > 0,
+    categoryId: p.categoryId,
   };
 }
 
@@ -168,7 +173,7 @@ export async function getHomeData() {
   const [featured, latest, onSale] = await Promise.all([
     prisma.product.findMany({
       where: { ...active, isFeatured: true },
-      orderBy: { updatedAt: "desc" },
+      orderBy: { createdAt: "desc" },
       take: 10,
       select: cardSelect,
     }),
@@ -180,7 +185,7 @@ export async function getHomeData() {
     }),
     prisma.product.findMany({
       where: { ...active, salePrice: { not: null } },
-      orderBy: { updatedAt: "desc" },
+      orderBy: { createdAt: "desc" },
       take: 10,
       select: cardSelect,
     }),
@@ -374,6 +379,7 @@ export async function getProduct(slug: string) {
     name: p.name,
     nameBn: p.nameBn,
     description: p.description,
+    specs: (Array.isArray(p.specs) ? p.specs : []) as { label: string; value: string }[],
     basePrice: base,
     images: p.images,
     brand: p.brand,

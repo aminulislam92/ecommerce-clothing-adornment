@@ -115,8 +115,9 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
           <ul className="mt-8 grid gap-3 border-t pt-6 text-sm">
             <li className="flex gap-3">
               <Truck className="text-brand size-5 shrink-0" />
-              ঢাকার ভেতরে ডেলিভারি {formatBDT(site.deliveryInsideDhaka)}, বাইরে{" "}
-              {formatBDT(site.deliveryOutsideDhaka)}
+              ডেলিভারি চার্জ: ঢাকায় {formatBDT(site.deliveryInsideDhaka)}, ঢাকার আশেপাশে{" "}
+              {formatBDT(site.deliverySubDhaka)}, সারা দেশে {formatBDT(site.deliveryOutsideDhaka)}।
+              কুরিয়ারে ঢাকায় ১–২ দিন, বাইরে ২–৪ দিন।
             </li>
             <li className="flex gap-3">
               <ShieldCheck className="text-brand size-5 shrink-0" />
@@ -127,6 +128,20 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
               ডেলিভারির সময় পণ্য দেখে নিন; সমস্যা হলে ফেরত দিন
             </li>
           </ul>
+
+          {p.specs.length ? (
+            <section className="mt-8">
+              <h2 className="font-display text-xl font-bold">বৈশিষ্ট্য</h2>
+              <dl className="bg-background mt-3 divide-y rounded-xl border text-sm">
+                {p.specs.map((s) => (
+                  <div key={s.label} className="grid grid-cols-[8.5rem_1fr] gap-3 px-4 py-2.5">
+                    <dt className="text-muted-foreground">{s.label}</dt>
+                    <dd>{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
 
           {p.description ? (
             <section className="mt-8">

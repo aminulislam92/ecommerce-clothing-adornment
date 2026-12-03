@@ -1,7 +1,16 @@
-// ডেমো ক্যাটালগ — seed.ts ব্যবহার করে। নাম/ব্র্যান্ড সব কাল্পনিক; ছবি SVG থেকে তৈরি (কপিরাইট-মুক্ত)।
+// ডেমো ক্যাটালগ — মেয়েদের পোশাক, শাড়ি, সাজসজ্জা ও গহনার এক-মালিকানা বুটিক (ঢাকা থেকে সারা দেশে কুরিয়ার)।
+// নাম/ব্র্যান্ড সব কাল্পনিক; ছবি SVG থেকে তৈরি (কপিরাইট-মুক্ত)। seed.ts এটি ব্যবহার করে।
 
 export type Shape =
-  "panjabi" | "shirt" | "tshirt" | "saree" | "kurti" | "earbuds" | "watch" | "powerbank" | "bag";
+  | "fabric"
+  | "kurti"
+  | "saree"
+  | "lipstick"
+  | "bottle"
+  | "compact"
+  | "earrings"
+  | "necklace"
+  | "bangles";
 
 export const COLORS: Record<string, string> = {
   White: "#e9e4da",
@@ -18,255 +27,605 @@ export const COLORS: Record<string, string> = {
   Purple: "#6a3f8f",
   Beige: "#cdb79a",
   Blue: "#2f62b8",
+  Peach: "#f0a98a",
+  Teal: "#2a7f7f",
+  Orange: "#d9692b",
+  Lavender: "#a99bd1",
+  // লিপস্টিক শেড
+  "Ruby Red": "#9e1b2f",
+  "Nude Pink": "#c98b84",
+  Coral: "#e0644f",
+  Berry: "#7d2449",
+  Mauve: "#9c6b7d",
+  // গহনার ফিনিশ
+  Gold: "#c9a227",
+  Silver: "#a9adb3",
+  "Rose Gold": "#c98f7a",
+  Oxidized: "#5a5650",
 };
 
 export const BRANDS = [
-  { name: "Deshi Weave", slug: "deshi-weave" },
   { name: "Nakshi Ghor", slug: "nakshi-ghor" },
   { name: "Rongdhonu", slug: "rongdhonu" },
-  { name: "SoundPeak", slug: "soundpeak" },
-  { name: "TimeLine", slug: "timeline" },
-  { name: "ChargeUp", slug: "chargeup" },
+  { name: "Shapla Weave", slug: "shapla-weave" },
+  { name: "Glow Mela", slug: "glow-mela" },
+  { name: "Chandrika Jewels", slug: "chandrika-jewels" },
 ];
 
 export const CATEGORIES = [
-  { name: "Men's Fashion", nameBn: "ছেলেদের পোশাক", slug: "mens-fashion", sortOrder: 1 },
-  { name: "Women's Fashion", nameBn: "মেয়েদের পোশাক", slug: "womens-fashion", sortOrder: 2 },
-  { name: "Electronics", nameBn: "ইলেকট্রনিক্স", slug: "electronics", sortOrder: 3 },
-  { name: "Accessories", nameBn: "এক্সেসরিজ", slug: "accessories", sortOrder: 4 },
-  { name: "Panjabi", nameBn: "পাঞ্জাবি", slug: "panjabi", parent: "mens-fashion", sortOrder: 1 },
-  { name: "Shirt", nameBn: "শার্ট", slug: "shirt", parent: "mens-fashion", sortOrder: 2 },
-  { name: "T-Shirt", nameBn: "টি-শার্ট", slug: "t-shirt", parent: "mens-fashion", sortOrder: 3 },
-  { name: "Saree", nameBn: "শাড়ি", slug: "saree", parent: "womens-fashion", sortOrder: 1 },
+  { name: "Three Piece", nameBn: "থ্রি-পিস", slug: "three-piece", sortOrder: 1 },
+  { name: "Saree", nameBn: "শাড়ি", slug: "saree", sortOrder: 2 },
+  { name: "Beauty", nameBn: "সাজসজ্জা", slug: "beauty", sortOrder: 3 },
+  { name: "Jewellery", nameBn: "গহনা", slug: "jewellery", sortOrder: 4 },
   {
-    name: "Three Piece",
-    nameBn: "থ্রি-পিস",
-    slug: "three-piece",
-    parent: "womens-fashion",
-    sortOrder: 2,
+    name: "Unstitched Three Piece",
+    nameBn: "আনস্টিচড থ্রি-পিস",
+    slug: "unstitched-three-piece",
+    parent: "three-piece",
+    sortOrder: 1,
   },
-  { name: "Kurti", nameBn: "কুর্তি", slug: "kurti", parent: "womens-fashion", sortOrder: 3 },
-  { name: "Earbuds", nameBn: "ইয়ারবাড", slug: "earbuds", parent: "electronics", sortOrder: 1 },
   {
-    name: "Smart Watch",
-    nameBn: "স্মার্টওয়াচ",
-    slug: "smart-watch",
-    parent: "electronics",
+    name: "Readymade Three Piece",
+    nameBn: "রেডিমেড থ্রি-পিস",
+    slug: "readymade-three-piece",
+    parent: "three-piece",
     sortOrder: 2,
   },
   {
-    name: "Power Bank",
-    nameBn: "পাওয়ার ব্যাংক",
-    slug: "power-bank",
-    parent: "electronics",
-    sortOrder: 3,
+    name: "Cotton & Tant Saree",
+    nameBn: "সুতি ও তাঁতের শাড়ি",
+    slug: "cotton-saree",
+    parent: "saree",
+    sortOrder: 1,
   },
-  { name: "Bag", nameBn: "ব্যাগ", slug: "bag", parent: "accessories", sortOrder: 1 },
+  {
+    name: "Silk & Jamdani",
+    nameBn: "সিল্ক ও জামদানি",
+    slug: "silk-jamdani",
+    parent: "saree",
+    sortOrder: 2,
+  },
+  { name: "Makeup", nameBn: "মেকআপ", slug: "makeup", parent: "beauty", sortOrder: 1 },
+  { name: "Skin Care", nameBn: "স্কিনকেয়ার", slug: "skin-care", parent: "beauty", sortOrder: 2 },
+  { name: "Earrings", nameBn: "কানের দুল", slug: "earrings", parent: "jewellery", sortOrder: 1 },
+  {
+    name: "Necklace Set",
+    nameBn: "গলার সেট",
+    slug: "necklace-set",
+    parent: "jewellery",
+    sortOrder: 2,
+  },
+  { name: "Bangles", nameBn: "চুড়ি ও বালা", slug: "bangles", parent: "jewellery", sortOrder: 3 },
 ];
 
+type Spec = { label: string; value: string };
 type Group = {
   category: string;
   shape: Shape;
   brand: string;
   sizes: string[];
-  price: [number, number]; // সর্বনিম্ন–সর্বোচ্চ
+  colorVariants?: boolean; // false = কালার শুধু ছবির জন্য, ভ্যারিয়েন্ট সাইজ দিয়ে (যেমন স্কিনকেয়ার ৩০/৫০ ml)
+  price: [number, number];
   description: string;
-  items: { name: string; nameBn: string; colors: string[] }[];
+  specs: Spec[];
+  items: { name: string; nameBn: string; colors: string[]; specs?: Spec[] }[];
 };
-
-const APPAREL = ["S", "M", "L", "XL", "XXL"];
 
 export const GROUPS: Group[] = [
   {
-    category: "panjabi",
-    shape: "panjabi",
-    brand: "deshi-weave",
-    sizes: ["M", "L", "XL", "XXL"],
-    price: [1200, 3200],
-    description:
-      "আরামদায়ক কাপড়ে তৈরি পাঞ্জাবি। ঈদ, বিয়ে বা জুম্মার জন্য মানানসই।\n\nকাপড় ধোয়ার আগে উল্টো করে নিন, হালকা গরম ইস্ত্রি করুন।",
-    items: [
-      { name: "Cotton Panjabi", nameBn: "সুতি পাঞ্জাবি", colors: ["White", "Sky Blue"] },
-      { name: "Eid Premium Panjabi", nameBn: "ঈদ প্রিমিয়াম পাঞ্জাবি", colors: ["Maroon", "Navy"] },
-      { name: "Embroidered Panjabi", nameBn: "এমব্রয়ডারি পাঞ্জাবি", colors: ["Beige", "Black"] },
-      { name: "Linen Panjabi", nameBn: "লিনেন পাঞ্জাবি", colors: ["Olive", "Grey"] },
-      { name: "Silk Blend Panjabi", nameBn: "সিল্ক ব্লেন্ড পাঞ্জাবি", colors: ["Mustard"] },
-      { name: "Short Kabli Panjabi", nameBn: "শর্ট কাবলি পাঞ্জাবি", colors: ["Navy", "White"] },
-    ],
-  },
-  {
-    category: "shirt",
-    shape: "shirt",
-    brand: "deshi-weave",
-    sizes: APPAREL,
-    price: [850, 1900],
-    description: "অফিস ও আড্ডা দুটোতেই চলে এমন ফুল স্লিভ শার্ট। স্লিম ফিট।",
-    items: [
-      { name: "Oxford Formal Shirt", nameBn: "অক্সফোর্ড ফরমাল শার্ট", colors: ["White", "Sky Blue"] },
-      { name: "Check Casual Shirt", nameBn: "চেক ক্যাজুয়াল শার্ট", colors: ["Red", "Navy"] },
-      { name: "Denim Shirt", nameBn: "ডেনিম শার্ট", colors: ["Blue"] },
-      {
-        name: "Linen Half Sleeve Shirt",
-        nameBn: "লিনেন হাফ স্লিভ শার্ট",
-        colors: ["Beige", "Olive"],
-      },
-      { name: "Printed Party Shirt", nameBn: "প্রিন্টেড পার্টি শার্ট", colors: ["Black", "Maroon"] },
-      { name: "Stripe Office Shirt", nameBn: "স্ট্রাইপ অফিস শার্ট", colors: ["Grey"] },
-    ],
-  },
-  {
-    category: "t-shirt",
-    shape: "tshirt",
-    brand: "rongdhonu",
-    sizes: APPAREL,
-    price: [350, 750],
-    description: "১০০% কটন, ১৮০ GSM। গরমে আরামদায়ক, বারবার ধোয়াতেও রং ঠিক থাকে।",
-    items: [
-      {
-        name: "Basic Round Neck Tee",
-        nameBn: "বেসিক রাউন্ড নেক টি-শার্ট",
-        colors: ["Black", "White", "Navy"],
-      },
-      { name: "Polo T-Shirt", nameBn: "পোলো টি-শার্ট", colors: ["Green", "Maroon"] },
-      {
-        name: "Bangla Typography Tee",
-        nameBn: "বাংলা টাইপোগ্রাফি টি-শার্ট",
-        colors: ["Black", "Mustard"],
-      },
-      { name: "Drop Shoulder Tee", nameBn: "ড্রপ শোল্ডার টি-শার্ট", colors: ["Grey", "Beige"] },
-      { name: "Sports Dry-Fit Tee", nameBn: "স্পোর্টস ড্রাই-ফিট টি-শার্ট", colors: ["Blue", "Red"] },
-      { name: "Henley Tee", nameBn: "হেনলি টি-শার্ট", colors: ["Olive"] },
-    ],
-  },
-  {
-    category: "saree",
-    shape: "saree",
+    category: "unstitched-three-piece",
+    shape: "fabric",
     brand: "nakshi-ghor",
     sizes: [],
-    price: [1500, 8500],
+    price: [1150, 3400],
     description:
-      "১২ হাত শাড়ি, ব্লাউজ পিস সহ। হাতে বোনা পাড়।\n\nপ্রথমবার ড্রাই ওয়াশ করার পরামর্শ দেওয়া হচ্ছে।",
-    items: [
-      { name: "Tangail Cotton Saree", nameBn: "টাঙ্গাইল সুতি শাড়ি", colors: ["Red", "Green"] },
-      { name: "Jamdani Saree", nameBn: "জামদানি শাড়ি", colors: ["Beige", "Navy"] },
-      { name: "Rajshahi Silk Saree", nameBn: "রাজশাহী সিল্ক শাড়ি", colors: ["Maroon", "Purple"] },
-      { name: "Katan Wedding Saree", nameBn: "কাতান বিয়ের শাড়ি", colors: ["Red"] },
-      { name: "Block Print Saree", nameBn: "ব্লক প্রিন্ট শাড়ি", colors: ["Mustard", "Sky Blue"] },
-      { name: "Half Silk Saree", nameBn: "হাফ সিল্ক শাড়ি", colors: ["Pink", "Green"] },
+      "আনস্টিচড থ্রি-পিস — নিজের মাপে দর্জিকে দিয়ে বানিয়ে নিন। কামিজ, সালোয়ার ও ওড়না তিনটিই একসাথে।\n\nপ্রথম ধোয়া ঠান্ডা পানিতে আলাদা করে দিন; রোদে উল্টো করে শুকান।",
+    specs: [
+      { label: "ধরন", value: "আনস্টিচড (সেলাই করা নয়)" },
+      { label: "কামিজের কাপড়", value: "২.৫ গজ" },
+      { label: "সালোয়ার", value: "২.৫ গজ" },
+      { label: "ওড়না", value: "২.৫ গজ" },
     ],
-  },
-  {
-    category: "three-piece",
-    shape: "kurti",
-    brand: "nakshi-ghor",
-    sizes: ["M", "L", "XL"],
-    price: [1400, 4200],
-    description: "আনস্টিচড/রেডিমেড থ্রি-পিস — কামিজ, সালোয়ার ও ওড়না। নরম কাপড়, পাকা রং।",
     items: [
-      { name: "Cotton Three Piece", nameBn: "সুতি থ্রি-পিস", colors: ["Pink", "Sky Blue"] },
-      { name: "Embroidered Three Piece", nameBn: "এমব্রয়ডারি থ্রি-পিস", colors: ["Maroon", "Navy"] },
+      {
+        name: "Cotton Printed Three Piece",
+        nameBn: "সুতি প্রিন্টেড থ্রি-পিস",
+        colors: ["Pink", "Sky Blue", "Mustard"],
+        specs: [{ label: "কাপড়", value: "১০০% সুতি" }],
+      },
+      {
+        name: "Embroidered Lawn Three Piece",
+        nameBn: "এমব্রয়ডারি লন থ্রি-পিস",
+        colors: ["Maroon", "Teal"],
+        specs: [
+          { label: "কাপড়", value: "লন" },
+          { label: "কাজ", value: "গলা ও হাতায় মেশিন এমব্রয়ডারি" },
+        ],
+      },
       {
         name: "Georgette Party Three Piece",
         nameBn: "জর্জেট পার্টি থ্রি-পিস",
         colors: ["Purple", "Black"],
+        specs: [
+          { label: "কাপড়", value: "জর্জেট" },
+          { label: "কাজ", value: "স্টোন ও সিকোয়েন্স" },
+        ],
       },
       {
-        name: "Lawn Printed Three Piece",
-        nameBn: "লন প্রিন্টেড থ্রি-পিস",
-        colors: ["Green", "Mustard"],
+        name: "Batik Three Piece",
+        nameBn: "বাটিক থ্রি-পিস",
+        colors: ["Olive", "Orange"],
+        specs: [{ label: "কাপড়", value: "সুতি, হাতে বাটিক" }],
       },
-      { name: "Eid Special Three Piece", nameBn: "ঈদ স্পেশাল থ্রি-পিস", colors: ["Red"] },
-      { name: "Batik Three Piece", nameBn: "বাটিক থ্রি-পিস", colors: ["Olive", "Beige"] },
+      {
+        name: "Eid Special Three Piece",
+        nameBn: "ঈদ স্পেশাল থ্রি-পিস",
+        colors: ["Red", "Green"],
+        specs: [
+          { label: "কাপড়", value: "সিল্ক মিক্স" },
+          { label: "কাজ", value: "জরি ও কারচুপি" },
+        ],
+      },
+      {
+        name: "Linen Block Print Three Piece",
+        nameBn: "লিনেন ব্লক প্রিন্ট থ্রি-পিস",
+        colors: ["Beige", "Lavender"],
+        specs: [{ label: "কাপড়", value: "লিনেন" }],
+      },
+      {
+        name: "Khadi Three Piece",
+        nameBn: "খাদি থ্রি-পিস",
+        colors: ["White", "Navy"],
+        specs: [{ label: "কাপড়", value: "কুমিল্লার খাদি" }],
+      },
     ],
   },
   {
-    category: "kurti",
+    category: "readymade-three-piece",
     shape: "kurti",
     brand: "rongdhonu",
-    sizes: ["S", "M", "L", "XL"],
-    price: [650, 1800],
-    description: "রোজকার পরার জন্য হালকা ও আরামদায়ক কুর্তি। জিন্স বা সালোয়ার দুটোর সাথেই মানায়।",
-    items: [
-      { name: "Printed Cotton Kurti", nameBn: "প্রিন্টেড সুতি কুর্তি", colors: ["Sky Blue", "Pink"] },
-      { name: "A-Line Kurti", nameBn: "এ-লাইন কুর্তি", colors: ["Mustard", "Green"] },
-      { name: "Long Straight Kurti", nameBn: "লং স্ট্রেট কুর্তি", colors: ["Black", "Maroon"] },
-      { name: "Hand Embroidery Kurti", nameBn: "হাতের কাজের কুর্তি", colors: ["White", "Beige"] },
-      { name: "Linen Kurti", nameBn: "লিনেন কুর্তি", colors: ["Olive"] },
-      { name: "Office Wear Kurti", nameBn: "অফিস ওয়্যার কুর্তি", colors: ["Navy", "Grey"] },
+    sizes: ["M", "L", "XL", "XXL"],
+    price: [1450, 4200],
+    description:
+      "রেডিমেড থ্রি-পিস — সেলাই করা, পরতে প্রস্তুত। মাপ নিয়ে সন্দেহ থাকলে অর্ডারের আগে মেসেজ দিন, সাইজ চার্ট পাঠিয়ে দেব।",
+    specs: [
+      { label: "ধরন", value: "রেডিমেড (সেলাই করা)" },
+      { label: "সাইজ (বডি)", value: "M ৩৮″ · L ৪০″ · XL ৪২″ · XXL ৪৪″" },
+      { label: "কামিজের ঝুল", value: "৪৪–৪৬ ইঞ্চি" },
     ],
-  },
-  {
-    category: "earbuds",
-    shape: "earbuds",
-    brand: "soundpeak",
-    sizes: [],
-    price: [990, 4500],
-    description: "ব্লুটুথ ৫.৩, টাচ কন্ট্রোল, চার্জিং কেস সহ মোট ২৪ ঘণ্টা ব্যাকআপ। ৬ মাসের ওয়ারেন্টি।",
-    items: [
-      { name: "SoundPeak Buds Lite", nameBn: "সাউন্ডপিক বাডস লাইট", colors: ["Black", "White"] },
-      { name: "SoundPeak Buds Pro ANC", nameBn: "সাউন্ডপিক বাডস প্রো এএনসি", colors: ["Black"] },
-      { name: "SoundPeak Bass Buds", nameBn: "সাউন্ডপিক বেস বাডস", colors: ["Blue", "Black"] },
-      { name: "SoundPeak Gaming Buds", nameBn: "সাউন্ডপিক গেমিং বাডস", colors: ["Red"] },
-      { name: "SoundPeak Open Ear", nameBn: "সাউন্ডপিক ওপেন ইয়ার", colors: ["Grey", "White"] },
-      { name: "SoundPeak Neckband", nameBn: "সাউন্ডপিক নেকব্যান্ড", colors: ["Black", "Green"] },
-    ],
-  },
-  {
-    category: "smart-watch",
-    shape: "watch",
-    brand: "timeline",
-    sizes: [],
-    price: [1800, 6500],
-    description: "হার্ট রেট, ঘুম ও হাঁটার হিসাব, ফোনের নোটিফিকেশন। IP67 পানিরোধী। ৬ মাসের ওয়ারেন্টি।",
-    items: [
-      { name: "TimeLine Fit 2", nameBn: "টাইমলাইন ফিট ২", colors: ["Black", "Pink"] },
-      { name: "TimeLine Pro AMOLED", nameBn: "টাইমলাইন প্রো অ্যামোলেড", colors: ["Black", "Grey"] },
-      { name: "TimeLine Calling Watch", nameBn: "টাইমলাইন কলিং ওয়াচ", colors: ["Navy"] },
-      { name: "TimeLine Kids Watch", nameBn: "টাইমলাইন কিডস ওয়াচ", colors: ["Blue", "Pink"] },
-      {
-        name: "TimeLine Round Classic",
-        nameBn: "টাইমলাইন রাউন্ড ক্লাসিক",
-        colors: ["Beige", "Black"],
-      },
-      { name: "TimeLine Sport GPS", nameBn: "টাইমলাইন স্পোর্ট জিপিএস", colors: ["Green", "Black"] },
-    ],
-  },
-  {
-    category: "power-bank",
-    shape: "powerbank",
-    brand: "chargeup",
-    sizes: [],
-    price: [1100, 3800],
-    description: "২০ ওয়াট ফাস্ট চার্জিং, টাইপ-সি ইনপুট/আউটপুট, ওভারচার্জ সুরক্ষা। ১ বছরের ওয়ারেন্টি।",
     items: [
       {
-        name: "ChargeUp 10000mAh Slim",
-        nameBn: "চার্জআপ ১০০০০ এমএএইচ স্লিম",
-        colors: ["Black", "White"],
+        name: "Cotton Readymade Three Piece",
+        nameBn: "সুতি রেডিমেড থ্রি-পিস",
+        colors: ["Peach", "Sky Blue"],
+        specs: [{ label: "কাপড়", value: "সুতি" }],
       },
-      { name: "ChargeUp 20000mAh", nameBn: "চার্জআপ ২০০০০ এমএএইচ", colors: ["Black"] },
       {
-        name: "ChargeUp Magnetic Wireless",
-        nameBn: "চার্জআপ ম্যাগনেটিক ওয়্যারলেস",
-        colors: ["Grey", "Purple"],
+        name: "A-Line Gown Set",
+        nameBn: "এ-লাইন গাউন সেট",
+        colors: ["Maroon", "Navy"],
+        specs: [{ label: "কাপড়", value: "জর্জেট, ভেতরে সুতির লাইনিং" }],
       },
-      { name: "ChargeUp 30000mAh Travel", nameBn: "চার্জআপ ৩০০০০ এমএএইচ ট্রাভেল", colors: ["Navy"] },
-      { name: "ChargeUp Mini 5000", nameBn: "চার্জআপ মিনি ৫০০০", colors: ["Pink", "Sky Blue"] },
-      { name: "ChargeUp Laptop 65W", nameBn: "চার্জআপ ল্যাপটপ ৬৫ ওয়াট", colors: ["Black"] },
+      {
+        name: "Anarkali Three Piece",
+        nameBn: "আনারকলি থ্রি-পিস",
+        colors: ["Pink", "Teal"],
+        specs: [
+          { label: "কাপড়", value: "শিফন" },
+          { label: "কাজ", value: "হাতের কাজ" },
+        ],
+      },
+      {
+        name: "Daily Wear Three Piece",
+        nameBn: "ডেইলি ওয়্যার থ্রি-পিস",
+        colors: ["Mustard", "Green", "Grey"],
+        specs: [{ label: "কাপড়", value: "ভিসকস কটন" }],
+      },
+      {
+        name: "Office Kurti Set",
+        nameBn: "অফিস কুর্তি সেট",
+        colors: ["Navy", "Black"],
+        specs: [{ label: "কাপড়", value: "রেয়ন" }],
+      },
+      {
+        name: "Party Sharara Set",
+        nameBn: "পার্টি শারারা সেট",
+        colors: ["Purple", "Red"],
+        specs: [
+          { label: "কাপড়", value: "সিল্ক" },
+          { label: "কাজ", value: "সিকোয়েন্স" },
+        ],
+      },
     ],
   },
   {
-    category: "bag",
-    shape: "bag",
-    brand: "rongdhonu",
+    category: "cotton-saree",
+    shape: "saree",
+    brand: "shapla-weave",
     sizes: [],
-    price: [650, 2600],
-    description: "মজবুত কাপড় ও চামড়ার ফিনিশিং। ভেতরে আলাদা পকেট, চেইন কোয়ালিটি ভালো।",
+    price: [950, 2800],
+    description:
+      "তাঁতে বোনা শাড়ি, রোজকার পরা ও অফিসের জন্য আরামদায়ক।\n\nপ্রথমবার হালকা মাড় দিয়ে ধুয়ে নিন।",
+    specs: [
+      { label: "শাড়ির দৈর্ঘ্য", value: "১২ হাত (প্রায় ৫.৫ মিটার)" },
+      { label: "ব্লাউজ পিস", value: "নেই (আলাদা কিনতে হবে)" },
+    ],
     items: [
-      { name: "Jute Tote Bag", nameBn: "পাটের টোট ব্যাগ", colors: ["Beige", "Green"] },
-      { name: "Office Laptop Bag", nameBn: "অফিস ল্যাপটপ ব্যাগ", colors: ["Black", "Navy"] },
-      { name: "Ladies Hand Bag", nameBn: "লেডিস হ্যান্ড ব্যাগ", colors: ["Maroon", "Beige"] },
-      { name: "Travel Backpack", nameBn: "ট্রাভেল ব্যাকপ্যাক", colors: ["Grey", "Olive"] },
+      {
+        name: "Tangail Cotton Saree",
+        nameBn: "টাঙ্গাইল সুতি শাড়ি",
+        colors: ["Red", "Green"],
+        specs: [
+          { label: "কাপড়", value: "সুতি" },
+          { label: "পাড়", value: "চওড়া জরির পাড়" },
+        ],
+      },
+      {
+        name: "Pabna Tant Saree",
+        nameBn: "পাবনার তাঁতের শাড়ি",
+        colors: ["Mustard", "Navy"],
+        specs: [{ label: "কাপড়", value: "সুতি তাঁত" }],
+      },
+      {
+        name: "Block Print Cotton Saree",
+        nameBn: "ব্লক প্রিন্ট সুতি শাড়ি",
+        colors: ["Beige", "Teal"],
+        specs: [
+          { label: "কাপড়", value: "সুতি" },
+          { label: "কাজ", value: "হাতে ব্লক প্রিন্ট" },
+        ],
+      },
+      {
+        name: "Handloom Check Saree",
+        nameBn: "হ্যান্ডলুম চেক শাড়ি",
+        colors: ["Orange", "Pink"],
+        specs: [{ label: "কাপড়", value: "হ্যান্ডলুম সুতি" }],
+      },
+      {
+        name: "Office Wear Cotton Saree",
+        nameBn: "অফিস ওয়্যার সুতি শাড়ি",
+        colors: ["Grey", "Sky Blue"],
+        specs: [{ label: "কাপড়", value: "সফট কটন" }],
+      },
+      {
+        name: "Boishakhi Saree",
+        nameBn: "বৈশাখী শাড়ি",
+        colors: ["Red", "White"],
+        specs: [
+          { label: "কাপড়", value: "সুতি" },
+          { label: "পাড়", value: "লাল পাড়" },
+        ],
+      },
+    ],
+  },
+  {
+    category: "silk-jamdani",
+    shape: "saree",
+    brand: "shapla-weave",
+    sizes: [],
+    price: [3800, 14500],
+    description:
+      "বিয়ে ও উৎসবের শাড়ি। প্রতিটি শাড়ি আলাদাভাবে প্যাক করে পাঠানো হয়।\n\nশুধু ড্রাই ওয়াশ করুন; ভাঁজ বদলে রাখুন।",
+    specs: [
+      { label: "শাড়ির দৈর্ঘ্য", value: "১২ হাত" },
+      { label: "ব্লাউজ পিস", value: "আছে" },
+      { label: "যত্ন", value: "শুধু ড্রাই ওয়াশ" },
+    ],
+    items: [
+      {
+        name: "Dhakai Jamdani Saree",
+        nameBn: "ঢাকাই জামদানি শাড়ি",
+        colors: ["Beige", "Navy"],
+        specs: [{ label: "কাপড়", value: "হাফ সিল্ক জামদানি" }],
+      },
+      {
+        name: "Rajshahi Silk Saree",
+        nameBn: "রাজশাহী সিল্ক শাড়ি",
+        colors: ["Maroon", "Purple"],
+        specs: [{ label: "কাপড়", value: "খাঁটি রেশম" }],
+      },
+      {
+        name: "Katan Wedding Saree",
+        nameBn: "কাতান বিয়ের শাড়ি",
+        colors: ["Red"],
+        specs: [
+          { label: "কাপড়", value: "কাতান" },
+          { label: "কাজ", value: "জরির বুটি" },
+        ],
+      },
+      {
+        name: "Monipuri Silk Saree",
+        nameBn: "মণিপুরি সিল্ক শাড়ি",
+        colors: ["Teal", "Pink"],
+        specs: [{ label: "কাপড়", value: "মণিপুরি সিল্ক" }],
+      },
+      {
+        name: "Half Silk Party Saree",
+        nameBn: "হাফ সিল্ক পার্টি শাড়ি",
+        colors: ["Green", "Black"],
+        specs: [{ label: "কাপড়", value: "হাফ সিল্ক" }],
+      },
+      {
+        name: "Muslin Saree",
+        nameBn: "মসলিন শাড়ি",
+        colors: ["White", "Lavender"],
+        specs: [{ label: "কাপড়", value: "মসলিন ব্লেন্ড" }],
+      },
+    ],
+  },
+  {
+    category: "makeup",
+    shape: "lipstick",
+    brand: "glow-mela",
+    sizes: [],
+    price: [320, 1450],
+    description:
+      "দীর্ঘক্ষণ টিকে থাকা ফর্মুলা। শেড বাছাইয়ে সাহায্য লাগলে ছবি পাঠিয়ে মেসেজ দিন।\n\nসিল খোলা পণ্য ফেরতযোগ্য নয়।",
+    specs: [
+      { label: "উৎপাদনকারী দেশ", value: "ভারত" },
+      { label: "মেয়াদ", value: "উৎপাদন থেকে ৩৬ মাস (প্যাকেটে তারিখ দেওয়া)" },
+    ],
+    items: [
+      {
+        name: "Matte Liquid Lipstick",
+        nameBn: "ম্যাট লিকুইড লিপস্টিক",
+        colors: ["Ruby Red", "Nude Pink", "Berry", "Coral"],
+        specs: [
+          { label: "পরিমাণ", value: "৬ ml" },
+          { label: "ফিনিশ", value: "ম্যাট" },
+        ],
+      },
+      {
+        name: "Creamy Bullet Lipstick",
+        nameBn: "ক্রিমি বুলেট লিপস্টিক",
+        colors: ["Mauve", "Ruby Red", "Coral"],
+        specs: [
+          { label: "পরিমাণ", value: "৪.২ g" },
+          { label: "ফিনিশ", value: "স্যাটিন" },
+        ],
+      },
+      {
+        name: "Kajal Eyeliner",
+        nameBn: "কাজল আইলাইনার",
+        colors: ["Black"],
+        specs: [
+          { label: "পরিমাণ", value: "০.৩৫ g" },
+          { label: "স্থায়িত্ব", value: "১২ ঘণ্টা, স্মাজ-প্রুফ" },
+        ],
+      },
+      {
+        name: "Lip & Cheek Tint",
+        nameBn: "লিপ অ্যান্ড চিক টিন্ট",
+        colors: ["Coral", "Berry"],
+        specs: [{ label: "পরিমাণ", value: "১০ ml" }],
+      },
+      {
+        name: "Nail Polish Set",
+        nameBn: "নেইলপলিশ সেট",
+        colors: ["Red", "Pink", "Purple"],
+        specs: [{ label: "পরিমাণ", value: "৩টি × ৮ ml" }],
+      },
+    ],
+  },
+  {
+    category: "makeup",
+    shape: "compact",
+    brand: "glow-mela",
+    sizes: [],
+    price: [450, 1650],
+    description: "হালকা ও প্রাকৃতিক কভারেজ। শেড না মিললে অর্ডারের আগে ত্বকের ছবি পাঠিয়ে পরামর্শ নিন।",
+    specs: [
+      { label: "উৎপাদনকারী দেশ", value: "দক্ষিণ কোরিয়া" },
+      { label: "মেয়াদ", value: "উৎপাদন থেকে ৩০ মাস" },
+    ],
+    items: [
+      {
+        name: "Compact Powder",
+        nameBn: "কমপ্যাক্ট পাউডার",
+        colors: ["Beige", "Peach"],
+        specs: [
+          { label: "পরিমাণ", value: "৯ g" },
+          { label: "ত্বকের ধরন", value: "সব ধরনের ত্বক" },
+        ],
+      },
+      {
+        name: "Blush Palette",
+        nameBn: "ব্লাশ প্যালেট",
+        colors: ["Pink", "Coral"],
+        specs: [{ label: "শেড", value: "৪টি" }],
+      },
+      {
+        name: "Eyeshadow Palette",
+        nameBn: "আইশ্যাডো প্যালেট",
+        colors: ["Mauve", "Gold"],
+        specs: [{ label: "শেড", value: "১২টি (ম্যাট ও শিমার)" }],
+      },
+    ],
+  },
+  {
+    category: "skin-care",
+    shape: "bottle",
+    brand: "glow-mela",
+    sizes: ["30 ml", "50 ml"],
+    colorVariants: false,
+    price: [480, 1850],
+    description:
+      "প্রতিদিনের ত্বকের যত্নে। প্রথমবার ব্যবহারের আগে হাতে অল্প লাগিয়ে প্যাচ টেস্ট করে নিন।\n\nসিল খোলা পণ্য ফেরতযোগ্য নয়।",
+    specs: [
+      { label: "উৎপাদনকারী দেশ", value: "দক্ষিণ কোরিয়া" },
+      { label: "মেয়াদ", value: "খোলার পর ১২ মাস" },
+    ],
+    items: [
+      {
+        name: "Vitamin C Serum",
+        nameBn: "ভিটামিন সি সিরাম",
+        colors: ["Orange"],
+        specs: [{ label: "ত্বকের ধরন", value: "সব ধরনের ত্বক" }],
+      },
+      {
+        name: "Niacinamide Serum",
+        nameBn: "নিয়াসিনামাইড সিরাম",
+        colors: ["White"],
+        specs: [{ label: "ত্বকের ধরন", value: "তৈলাক্ত ও ব্রণপ্রবণ" }],
+      },
+      {
+        name: "Aloe Gel Moisturizer",
+        nameBn: "অ্যালোভেরা জেল ময়েশ্চারাইজার",
+        colors: ["Green"],
+        specs: [{ label: "ত্বকের ধরন", value: "শুষ্ক ও সংবেদনশীল" }],
+      },
+      {
+        name: "Sunscreen SPF 50",
+        nameBn: "সানস্ক্রিন SPF ৫০",
+        colors: ["Sky Blue"],
+        specs: [{ label: "সুরক্ষা", value: "SPF 50 PA++++" }],
+      },
+      {
+        name: "Rose Water Toner",
+        nameBn: "রোজ ওয়াটার টোনার",
+        colors: ["Pink"],
+        specs: [{ label: "ত্বকের ধরন", value: "সব ধরনের ত্বক" }],
+      },
+      {
+        name: "Gentle Face Wash",
+        nameBn: "জেন্টল ফেস ওয়াশ",
+        colors: ["Teal"],
+        specs: [{ label: "ত্বকের ধরন", value: "সংবেদনশীল ত্বক" }],
+      },
+    ],
+  },
+  {
+    category: "earrings",
+    shape: "earrings",
+    brand: "chandrika-jewels",
+    sizes: [],
+    price: [220, 950],
+    description:
+      "হালকা ওজনের, সারাদিন পরে আরাম। পানি ও পারফিউম থেকে দূরে রাখুন, ব্যবহারের পর বক্সে রাখুন।",
+    specs: [
+      { label: "ম্যাটেরিয়াল", value: "ব্রাস (পিতল)" },
+      { label: "ত্বকের জন্য", value: "নিকেল-মুক্ত" },
+    ],
+    items: [
+      {
+        name: "Jhumka Earrings",
+        nameBn: "ঝুমকা কানের দুল",
+        colors: ["Gold", "Oxidized"],
+        specs: [
+          { label: "প্লেটিং", value: "গোল্ড/অক্সিডাইজড" },
+          { label: "ওজন", value: "প্রতি জোড়া ১৮ g" },
+        ],
+      },
+      {
+        name: "Pearl Drop Earrings",
+        nameBn: "পার্ল ড্রপ কানের দুল",
+        colors: ["Gold", "Silver"],
+        specs: [{ label: "পাথর", value: "কৃত্রিম মুক্তা" }],
+      },
+      {
+        name: "Chandbali Earrings",
+        nameBn: "চাঁদবালি কানের দুল",
+        colors: ["Gold"],
+        specs: [{ label: "পাথর", value: "কুন্দন ও মুক্তা" }],
+      },
+      {
+        name: "Daily Stud Set",
+        nameBn: "ডেইলি স্টাড সেট (৬ জোড়া)",
+        colors: ["Silver", "Rose Gold"],
+        specs: [{ label: "ম্যাটেরিয়াল", value: "স্টেইনলেস স্টিল" }],
+      },
+      {
+        name: "Terracotta Earrings",
+        nameBn: "টেরাকোটা কানের দুল",
+        colors: ["Orange", "Maroon"],
+        specs: [{ label: "ম্যাটেরিয়াল", value: "হাতে তৈরি টেরাকোটা" }],
+      },
+    ],
+  },
+  {
+    category: "necklace-set",
+    shape: "necklace",
+    brand: "chandrika-jewels",
+    sizes: [],
+    price: [750, 3600],
+    description: "গলার হার ও কানের দুল একসাথে সেট। উপহারের বক্সসহ পাঠানো হয়।",
+    specs: [
+      { label: "সেটে আছে", value: "গলার হার + এক জোড়া কানের দুল" },
+      { label: "ম্যাটেরিয়াল", value: "ব্রাস (পিতল)" },
+    ],
+    items: [
+      {
+        name: "Kundan Bridal Set",
+        nameBn: "কুন্দন ব্রাইডাল সেট",
+        colors: ["Gold"],
+        specs: [{ label: "প্লেটিং", value: "২২ ক্যারেট গোল্ড প্লেটেড" }],
+      },
+      {
+        name: "Pearl Choker Set",
+        nameBn: "পার্ল চোকার সেট",
+        colors: ["Gold", "Silver"],
+        specs: [{ label: "পাথর", value: "কৃত্রিম মুক্তা" }],
+      },
+      {
+        name: "Oxidized Tribal Set",
+        nameBn: "অক্সিডাইজড ট্রাইবাল সেট",
+        colors: ["Oxidized"],
+        specs: [{ label: "প্লেটিং", value: "অক্সিডাইজড সিলভার" }],
+      },
+      {
+        name: "Minimal Pendant Set",
+        nameBn: "মিনিমাল পেনডেন্ট সেট",
+        colors: ["Rose Gold", "Silver"],
+        specs: [{ label: "ম্যাটেরিয়াল", value: "স্টেইনলেস স্টিল" }],
+      },
+      {
+        name: "Stone Party Set",
+        nameBn: "স্টোন পার্টি সেট",
+        colors: ["Gold"],
+        specs: [{ label: "পাথর", value: "AD স্টোন" }],
+      },
+    ],
+  },
+  {
+    category: "bangles",
+    shape: "bangles",
+    brand: "chandrika-jewels",
+    sizes: ["2.4", "2.6", "2.8"],
+    price: [320, 1600],
+    description:
+      "চুড়ির সাইজ ইঞ্চিতে (২.৪ ছোট, ২.৬ মাঝারি, ২.৮ বড়)। নিজের মাপ না জানলে একটি পুরোনো চুড়ির ভেতরের ব্যাস মেপে নিন।",
+    specs: [
+      { label: "সংখ্যা", value: "সেটে ৪টি (২ হাতের জন্য)" },
+      { label: "ম্যাটেরিয়াল", value: "ব্রাস (পিতল)" },
+    ],
+    items: [
+      {
+        name: "Gold Plated Bangles",
+        nameBn: "গোল্ড প্লেটেড চুড়ি",
+        colors: ["Gold"],
+        specs: [{ label: "প্লেটিং", value: "গোল্ড প্লেটেড" }],
+      },
+      {
+        name: "Stone Work Bala",
+        nameBn: "স্টোনের কাজ করা বালা",
+        colors: ["Gold", "Rose Gold"],
+        specs: [{ label: "সংখ্যা", value: "সেটে ২টি বালা" }],
+      },
+      {
+        name: "Glass Churi Set",
+        nameBn: "কাঁচের চুড়ি সেট",
+        colors: ["Red", "Green", "Purple"],
+        specs: [
+          { label: "ম্যাটেরিয়াল", value: "কাঁচ" },
+          { label: "সংখ্যা", value: "সেটে ২৪টি" },
+        ],
+      },
+      {
+        name: "Oxidized Kada",
+        nameBn: "অক্সিডাইজড কড়া",
+        colors: ["Oxidized"],
+        specs: [{ label: "সংখ্যা", value: "সেটে ২টি" }],
+      },
     ],
   },
 ];
@@ -276,18 +635,57 @@ export const GROUPS: Group[] = [
 function shapeSvg(shape: Shape, fill: string): string {
   const stroke = "rgba(0,0,0,0.18)";
   const s = `fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"`;
+  const gold = "#c9a227";
   switch (shape) {
-    case "tshirt":
-      return `<path ${s} d="M130 110 L175 88 Q200 112 225 88 L270 110 L322 168 L288 196 L268 176 L268 420 L132 420 L132 176 L112 196 L78 168 Z"/>`;
-    case "shirt":
-      return `<path ${s} d="M135 105 L178 85 L200 120 L222 85 L265 105 L300 250 L272 258 L262 175 L262 425 L138 425 L138 175 L128 258 L100 250 Z"/>
-        <path d="M200 120 L200 425" stroke="${stroke}" stroke-width="3"/>
-        ${[160, 210, 260, 310, 360].map((y) => `<circle cx="210" cy="${y}" r="4" fill="rgba(255,255,255,0.7)"/>`).join("")}
-        <path d="M178 85 L190 118 L200 120 L210 118 L222 85" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="4"/>`;
-    case "panjabi":
-      return `<path ${s} d="M145 90 L183 74 Q200 92 217 74 L255 90 L298 265 L270 274 L255 165 L263 455 L137 455 L145 165 L130 274 L102 265 Z"/>
-        <path d="M200 92 L200 200" stroke="rgba(255,255,255,0.55)" stroke-width="5"/>
-        <path d="M137 430 L263 430" stroke="rgba(255,255,255,0.35)" stroke-width="10"/>`;
+    case "fabric": // ভাঁজ করা তিন টুকরো কাপড়
+      return `<rect x="85" y="300" width="230" height="70" rx="10" fill="${fill}" opacity="0.55" stroke="${stroke}" stroke-width="3"/>
+        <rect x="95" y="230" width="210" height="70" rx="10" fill="${fill}" opacity="0.8" stroke="${stroke}" stroke-width="3"/>
+        <rect x="105" y="160" width="190" height="70" rx="10" ${s}/>
+        ${[135, 175, 215, 255].map((x) => `<circle cx="${x}" cy="195" r="7" fill="rgba(255,255,255,0.55)"/>`).join("")}
+        <path d="M105 215 L295 215" stroke="rgba(255,255,255,0.5)" stroke-width="5"/>
+        <path d="M85 385 L315 385" stroke="rgba(0,0,0,0.08)" stroke-width="6"/>`;
+    case "lipstick":
+      return `<rect x="160" y="250" width="80" height="170" rx="10" fill="#1e1b24" stroke="${stroke}" stroke-width="3"/>
+        <rect x="168" y="215" width="64" height="40" rx="6" fill="${gold}"/>
+        <path d="M176 215 L176 120 Q176 95 224 80 L224 215 Z" ${s}/>`;
+    case "bottle":
+      return `<rect x="135" y="170" width="130" height="250" rx="26" ${s}/>
+        <rect x="170" y="110" width="60" height="62" rx="8" fill="#e9e4da" stroke="${stroke}" stroke-width="3"/>
+        <rect x="190" y="70" width="20" height="42" rx="6" fill="#2b2a30"/>
+        <rect x="155" y="250" width="90" height="90" rx="10" fill="rgba(255,255,255,0.75)"/>
+        <path d="M172 285 L228 285 M172 305 L214 305" stroke="${fill}" stroke-width="6" stroke-linecap="round"/>`;
+    case "compact":
+      return `<circle cx="200" cy="265" r="120" fill="#2b2a30" stroke="${stroke}" stroke-width="3"/>
+        <circle cx="200" cy="265" r="98" ${s}/>
+        <circle cx="200" cy="265" r="98" fill="url(#shine)" opacity="0.5"/>
+        <defs><radialGradient id="shine" cx="0.35" cy="0.35" r="0.7"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+    case "earrings": {
+      const drop = (
+        cx: number,
+      ) => `<circle cx="${cx}" cy="120" r="12" fill="none" stroke="${fill}" stroke-width="6"/>
+        <path d="M${cx - 55} 250 Q${cx} 150 ${cx + 55} 250 Z" ${s}/>
+        ${[-40, -20, 0, 20, 40].map((d) => `<circle cx="${cx + d}" cy="${262 + Math.abs(d) * -0.2}" r="7" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`).join("")}
+        <path d="M${cx} 132 L${cx} 170" stroke="${fill}" stroke-width="5"/>`;
+      return drop(135) + drop(265);
+    }
+    case "necklace":
+      return `<path d="M95 120 Q200 360 305 120" fill="none" stroke="${fill}" stroke-width="10" stroke-linecap="round"/>
+        ${Array.from({ length: 9 }, (_, i) => {
+          const t = (i + 1) / 10;
+          const x = (1 - t) * (1 - t) * 95 + 2 * (1 - t) * t * 200 + t * t * 305;
+          const y = (1 - t) * (1 - t) * 120 + 2 * (1 - t) * t * 360 + t * t * 120;
+          return `<circle cx="${x.toFixed(1)}" cy="${(y + 8).toFixed(1)}" r="${i === 4 ? 26 : 11}" ${s}/>`;
+        }).join("")}
+        <circle cx="200" cy="252" r="12" fill="#b8312f"/>`;
+    case "bangles":
+      return [0, 1, 2, 3]
+        .map(
+          (
+            i,
+          ) => `<ellipse cx="200" cy="${170 + i * 55}" rx="125" ry="42" fill="none" stroke="${fill}" stroke-width="16"/>
+          <ellipse cx="200" cy="${170 + i * 55}" rx="125" ry="42" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="4 10"/>`,
+        )
+        .join("");
     case "kurti":
       return `<path ${s} d="M155 85 Q200 115 245 85 L262 160 L300 455 L100 455 L138 160 Z"/>
         <path d="M108 400 L292 400" stroke="rgba(255,255,255,0.45)" stroke-width="14"/>
@@ -298,24 +696,6 @@ function shapeSvg(shape: Shape, fill: string): string {
         <path d="M110 365 L290 365" stroke="rgba(255,255,255,0.35)" stroke-width="6"/>
         ${[140, 190, 240].map((x) => `<circle cx="${x}" cy="200" r="9" fill="rgba(255,255,255,0.35)"/>`).join("")}
         ${[165, 215, 265].map((x) => `<circle cx="${x}" cy="270" r="9" fill="rgba(255,255,255,0.35)"/>`).join("")}`;
-    case "earbuds":
-      return `<rect x="120" y="250" width="160" height="120" rx="58" ${s}/>
-        <path d="M120 300 L280 300" stroke="rgba(0,0,0,0.2)" stroke-width="3"/>
-        <circle cx="160" cy="165" r="34" ${s}/><rect x="150" y="190" width="20" height="62" rx="10" ${s}/>
-        <circle cx="240" cy="165" r="34" ${s}/><rect x="230" y="190" width="20" height="62" rx="10" ${s}/>`;
-    case "watch":
-      return `<rect x="165" y="60" width="70" height="380" rx="24" ${s}/>
-        <rect x="128" y="160" width="144" height="180" rx="40" fill="#1e1b24" stroke="${stroke}" stroke-width="3"/>
-        <rect x="142" y="174" width="116" height="152" rx="30" fill="${fill}" opacity="0.55"/>
-        <path d="M200 250 L200 210 M200 250 L228 262" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
-    case "powerbank":
-      return `<rect x="125" y="95" width="150" height="320" rx="26" ${s}/>
-        ${[0, 1, 2, 3].map((i) => `<circle cx="${170 + i * 20}" cy="370" r="5" fill="rgba(255,255,255,${i < 3 ? 0.9 : 0.3})"/>`).join("")}
-        <path d="M205 180 L180 245 L203 245 L193 300 L225 225 L201 225 Z" fill="rgba(255,255,255,0.8)"/>`;
-    case "bag":
-      return `<path d="M160 190 Q160 110 200 110 Q240 110 240 190" fill="none" stroke="${fill}" stroke-width="14"/>
-        <path ${s} d="M110 190 L290 190 L310 440 L90 440 Z"/>
-        <path d="M100 260 L300 260" stroke="rgba(255,255,255,0.35)" stroke-width="5"/>`;
   }
 }
 

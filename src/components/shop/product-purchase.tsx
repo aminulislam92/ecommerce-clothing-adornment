@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Minus, Phone, Plus } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Minus, Phone, Plus, ShoppingBag } from "lucide-react";
+import { addToCart } from "@/actions/cart";
 import { formatBDT, toBnDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DiscountTag, Price } from "@/components/shop/price";
@@ -41,6 +44,8 @@ export function ProductPurchase({
   const [size, setSize] = useState(firstInStock?.size ?? null);
   const [color, setColor] = useState(firstInStock?.color ?? null);
   const [qty, setQty] = useState(1);
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   const selected = variants.find((v) => v.size === size && v.color === color) ?? null;
   const minVariant = variants.reduce((a, b) => (b.price < a.price ? b : a), variants[0]);
@@ -55,6 +60,24 @@ export function ProductPurchase({
   const details = [selected?.color, selected?.size && `সাইজ ${selected.size}`]
     .filter(Boolean)
     .join(", ");
+  const canBuy = !!selected && selected.stock > 0;
+
+  function add(buyNow: boolean) {
+    if (!selected) return;
+    startTransition(async () => {
+      const res = await addToCart(selected.id, qty);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (buyNow) router.push("/checkout");
+      else
+        toast.success("কার্টে যোগ হয়েছে", {
+          action: { label: "কার্ট দেখুন", onClick: () => router.push("/cart") },
+        });
+    });
+  }
+
   const message = `আসসালামু আলাইকুম, আমি অর্ডার করতে চাই:\n${title}${details ? ` (${details})` : ""}\nপরিমাণ: ${qty}\nদাম: ${formatBDT(shown.price * qty)}\n${productUrl}`;
 
   return (
@@ -148,7 +171,7 @@ export function ProductPurchase({
             <Minus className="size-4" />
           </button>
           <span className="w-8 text-center font-medium" aria-live="polite">
-            {toBnDigits(qty)}
+            {qty}
           </span>
           <button
             type="button"
@@ -161,35 +184,55 @@ export function ProductPurchase({
         </div>
       </div>
 
-      {/* কার্ট ও চেকআউট ফেজ ৩-এ — ততদিন WhatsApp/ফোনে অর্ডার (দেশের বেশিরভাগ অর্ডার এভাবেই আসে) */}
       <div className="grid gap-2 sm:grid-cols-2">
-        {whatsapp ? (
-          <a
-            href={
-              selected && selected.stock > 0
-                ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`
-                : undefined
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-disabled={!selected || selected.stock === 0}
-            className={cn(
-              "bg-brand text-brand-ink grid h-12 place-items-center rounded-full font-medium",
-              (!selected || selected.stock === 0) && "pointer-events-none opacity-50",
-            )}
-          >
-            WhatsApp-এ অর্ডার করুন
-          </a>
-        ) : null}
-        {phone ? (
-          <a
-            href={`tel:${phone}`}
-            className="flex h-12 items-center justify-center gap-2 rounded-full border font-medium"
-          >
-            <Phone className="size-4" /> কল করে অর্ডার
-          </a>
-        ) : null}
+        <button
+          type="button"
+          disabled={!canBuy || pending}
+          onClick={() => add(false)}
+          className="border-brand text-brand flex h-12 items-center justify-center gap-2 rounded-full border-2 font-medium disabled:opacity-50"
+        >
+          <ShoppingBag className="size-4" /> কার্টে যোগ করুন
+        </button>
+        <button
+          type="button"
+          disabled={!canBuy || pending}
+          onClick={() => add(true)}
+          className="bg-brand text-brand-ink h-12 rounded-full font-medium disabled:opacity-50"
+        >
+          {pending ? "অপেক্ষা করুন..." : "এখনই কিনুন"}
+        </button>
       </div>
+
+      {/* অনেক কাস্টমার এখনো মেসেজ/ফোনে অর্ডার দিতে স্বচ্ছন্দ — বিকল্প হিসেবে রাখা */}
+      {whatsapp || phone ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span>অথবা</span>
+          {whatsapp ? (
+            <a
+              href={
+                canBuy ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}` : undefined
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-disabled={!canBuy}
+              className={cn(
+                "font-medium text-[#128C7E] underline-offset-4 hover:underline",
+                !canBuy && "pointer-events-none opacity-50",
+              )}
+            >
+              WhatsApp-এ অর্ডার
+            </a>
+          ) : null}
+          {phone ? (
+            <a
+              href={`tel:${phone}`}
+              className="text-foreground flex items-center gap-1 font-medium"
+            >
+              <Phone className="size-3.5" /> কল করে অর্ডার
+            </a>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,110 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Boxes,
+  ExternalLink,
+  FolderTree,
+  LayoutDashboard,
+  Menu,
+  Settings,
+  ShoppingBag,
+  Tag,
+  Tags,
+  Users,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+
+const ICONS = {
+  "/admin": LayoutDashboard,
+  "/admin/orders": ShoppingBag,
+  "/admin/products": Boxes,
+  "/admin/categories": FolderTree,
+  "/admin/brands": Tags,
+  "/admin/customers": Users,
+  "/admin/coupons": Tag,
+  "/admin/settings": Settings,
+} as const;
+
+export type NavItem = { href: string; label: string };
+
+function isActive(pathname: string, href: string) {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(href + "/");
+}
+
+function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <nav className="flex flex-col gap-1">
+      {items.map((item) => {
+        const Icon = ICONS[item.href as keyof typeof ICONS] ?? LayoutDashboard;
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm",
+              active ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+            )}
+          >
+            <Icon className="size-4" />
+            {item.label}
+          </Link>
+        );
+      })}
+      <Link
+        href="/"
+        target="_blank"
+        className="mt-4 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"
+      >
+        <ExternalLink className="size-4" />
+        স্টোর দেখুন
+      </Link>
+    </nav>
+  );
+}
+
+/** ডেস্কটপ: বাঁ পাশের সাইডবার */
+export function AdminSidebar({ items, shopName }: { items: NavItem[]; shopName: string }) {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-4 md:block">
+      <Link href="/admin" className="mb-6 block truncate text-lg font-bold">
+        {shopName}
+      </Link>
+      <NavLinks items={items} />
+    </aside>
+  );
+}
+
+/** মোবাইল: মেনু বাটন + বাঁ দিক থেকে খোলা মেনু (মালিক বেশিরভাগ সময় ফোন থেকে চালান) */
+export function AdminMobileMenu({ items, shopName }: { items: NavItem[]; shopName: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="মেনু খুলুন"
+        onClick={() => setOpen(true)}
+        className="grid size-10 place-items-center rounded-lg hover:bg-muted md:hidden"
+      >
+        <Menu className="size-5" />
+      </button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="w-72">
+          <SheetHeader>
+            <SheetTitle>{shopName}</SheetTitle>
+          </SheetHeader>
+          <div className="px-3">
+            <NavLinks items={items} onNavigate={() => setOpen(false)} />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}

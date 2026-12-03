@@ -45,11 +45,11 @@ async function seedUsers() {
 
 async function seedSettings() {
   const defaults = {
-    name: "Demo Shop",
+    name: "ডেমো বুটিক",
     phone: "01700000000",
     whatsapp: "8801700000000",
     messenger: "",
-    address: "মিরপুর ১০, ঢাকা ১২১৬",
+    address: "ধানমন্ডি ২৭, ঢাকা ১২০৯ — অনলাইন অর্ডার, সারা দেশে কুরিয়ার",
     primaryColor: "#B0174F",
     logo: null,
   };
@@ -63,10 +63,18 @@ async function seedSettings() {
     update: { value: merged },
     create: { key: "site", value: merged },
   });
+  // ঢাকা থেকে কুরিয়ার: ভেতরে / আশেপাশে (সাভার, গাজীপুর, নারায়ণগঞ্জ, কেরানীগঞ্জ) / বাইরে
+  const delivery = await prisma.setting.findUnique({ where: { key: "delivery" } });
+  const deliveryValue = {
+    insideDhaka: 70,
+    subDhaka: 100,
+    outsideDhaka: 130,
+    ...((delivery?.value ?? {}) as object),
+  };
   await prisma.setting.upsert({
     where: { key: "delivery" },
-    update: {},
-    create: { key: "delivery", value: { insideDhaka: 70, outsideDhaka: 130 } },
+    update: { value: deliveryValue },
+    create: { key: "delivery", value: deliveryValue },
   });
 }
 
@@ -103,7 +111,7 @@ async function seedCatalog() {
   }
 
   let count = 0;
-  for (const g of GROUPS) {
+  for (const [gi, g] of GROUPS.entries()) {
     for (const [i, item] of g.items.entries()) {
       const slug = slugify(`${item.name}-${item.colors[0]}`);
       const rand = rng(slug);
@@ -113,12 +121,16 @@ async function seedCatalog() {
       const sale = onSale ? Math.round((base * (0.7 + rand() * 0.2)) / 10) * 10 : null;
       const effective = sale ?? base;
 
-      const prefix = `${g.category
+      // ক্যাটাগরির ৩ অক্ষর + গ্রুপ নম্বর + আইটেম নম্বর (একই ক্যাটাগরিতে একাধিক গ্রুপ থাকলেও আলাদা), যেমন MAK601
+      const code = g.category
         .replace(/[^a-z]/g, "")
         .slice(0, 3)
-        .toUpperCase()}${i + 1}`; // যেমন PAN1, EAR3
+        .toUpperCase();
+      const prefix = `${code}${gi + 1}${String(i + 1).padStart(2, "0")}`;
       const sizes = g.sizes.length ? g.sizes : [null];
-      const variants = item.colors.flatMap((color) =>
+      // colorVariants=false: কালার শুধু ছবির জন্য, ভ্যারিয়েন্ট শুধু সাইজে (যেমন সিরাম ৩০/৫০ ml)
+      const variantColors: (string | null)[] = g.colorVariants === false ? [null] : item.colors;
+      const variants = variantColors.flatMap((color) =>
         sizes.map((size) => {
           const r = rand();
           // ~১০% ভ্যারিয়েন্ট স্টক শেষ, কিছু কম স্টক — ডেমোতে সব অবস্থা দেখা যায়
@@ -131,10 +143,10 @@ async function seedCatalog() {
             sku: [
               prefix,
               color
-                .toUpperCase()
+                ?.toUpperCase()
                 .replace(/[^A-Z]/g, "")
                 .slice(0, 5),
-              size,
+              size?.replace(/[^A-Za-z0-9]/g, ""),
             ]
               .filter(Boolean)
               .join("-"),
@@ -156,15 +168,18 @@ async function seedCatalog() {
         where: { slug },
         update: {},
         create: {
-          name: item.colors.length > 1 ? item.name : `${item.name} — ${item.colors[0]}`,
+          name: item.name,
           nameBn: item.nameBn,
           slug,
           description: g.description,
+          specs: [...g.specs, ...(item.specs ?? [])],
           basePrice: base.toFixed(2),
           salePrice: sale?.toFixed(2) ?? null,
           minPrice: effective.toFixed(2),
           totalStock,
           isFeatured: i < 2,
+          // গত ৬০ দিনে ছড়ানো তারিখ — "নতুন এসেছে" ও "জনপ্রিয়" সারিতে সব ক্যাটাগরি মিশে থাকে
+          createdAt: new Date(Date.now() - Math.floor(rand() * 60 * 24) * 3600_000),
           categoryId: catId[g.category],
           brandId: brandId[g.brand],
           variants: { create: variants },
@@ -181,33 +196,27 @@ async function seedCatalog() {
     }
   }
 
-  // আগের seed-এর নমুনা পণ্যটি পাঞ্জাবি ক্যাটাগরিতে ও ছবিসহ
-  const old = await prisma.product.findUnique({
-    where: { slug: "cotton-panjabi-white" },
-    include: { _count: { select: { images: true } } },
-  });
-  if (old) {
-    await prisma.product.update({
-      where: { id: old.id },
-      data: { categoryId: catId["panjabi"], brandId: brandId["deshi-weave"] },
-    });
-    if (old._count.images === 0) {
-      const url = await ensureImage(
-        "cotton-panjabi-white-1.webp",
-        productSvg("panjabi", COLORS.White, "Cotton Panjabi — White"),
-      );
-      await prisma.productImage.create({ data: { url, position: 0, productId: old.id } });
-    }
-  }
   return count;
+}
+
+// ডেমো কুপন — চেকআউটে দেখানোর জন্য (আগে থাকলে ব্যবহারের হিসাব ঠিক থাকে)
+async function seedCoupons() {
+  const coupons = [
+    { code: "EID10", type: "PERCENT" as const, value: 10, minOrder: 1500 },
+    { code: "WELCOME100", type: "FIXED" as const, value: 100, minOrder: 1000 },
+  ];
+  for (const c of coupons) {
+    await prisma.coupon.upsert({ where: { code: c.code }, create: c, update: {} });
+  }
 }
 
 async function main() {
   await seedUsers();
   await seedSettings();
+  await seedCoupons();
   const n = await seedCatalog();
   console.log(
-    `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234)`,
+    `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234) · কুপন EID10, WELCOME100`,
   );
 }
 

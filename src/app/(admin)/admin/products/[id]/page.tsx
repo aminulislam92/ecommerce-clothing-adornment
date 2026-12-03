@@ -42,6 +42,7 @@ async function EditProduct({ params }: { params: PageProps<"/admin/products/[id]
     nameBn: product.nameBn ?? "",
     slug: product.slug,
     description: product.description ?? "",
+    specs: Array.isArray(product.specs) ? (product.specs as { label: string; value: string }[]) : [],
     basePrice: product.basePrice.toString(),
     salePrice: product.salePrice?.toString() ?? "",
     categoryId: product.categoryId,

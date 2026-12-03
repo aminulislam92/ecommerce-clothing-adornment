@@ -113,11 +113,11 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
             <TableRow>
               <TableHead className="w-16">ছবি</TableHead>
               <TableHead>নাম</TableHead>
-              <TableHead>ক্যাটাগরি</TableHead>
+              <TableHead className="hidden md:table-cell">ক্যাটাগরি</TableHead>
               <TableHead className="text-right">দাম</TableHead>
               <TableHead className="text-right">স্টক</TableHead>
               <TableHead>চালু</TableHead>
-              <TableHead>ফিচার্ড</TableHead>
+              <TableHead className="hidden md:table-cell">ফিচার্ড</TableHead>
               <TableHead className="w-24" />
             </TableRow>
           </TableHeader>
@@ -147,7 +147,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
                       {p.nameBn ? <div className="text-xs text-muted-foreground">{p.nameBn}</div> : null}
                       <div className="text-xs text-muted-foreground">{p.variants.length}টি ভ্যারিয়েন্ট</div>
                     </TableCell>
-                    <TableCell>{p.category.name}</TableCell>
+                    <TableCell className="hidden md:table-cell">{p.category.name}</TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       {p.salePrice ? (
                         <>
@@ -170,7 +170,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
                         "না"
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       {canEdit ? (
                         <ProductFlagSwitch id={p.id} flag="isFeatured" value={p.isFeatured} label="ফিচার্ড" />
                       ) : p.isFeatured ? (

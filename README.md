@@ -63,6 +63,7 @@ npm run dev
 | `npm run db:up` / `db:down` | Docker-এ PostgreSQL চালু / বন্ধ |
 | `npm run db:migrate` | স্কিমা বদলালে নতুন migration |
 | `npm run db:seed` | ডেমো ডাটা |
+| `npm run db:reset` | লোকাল ডাটাবেস মুছে নতুন করে migration + client + ডেমো ডাটা |
 | `npm run db:studio` | ডাটাবেস GUI |
 
 ## ফোল্ডার স্ট্রাকচার

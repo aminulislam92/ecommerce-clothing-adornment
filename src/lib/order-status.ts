@@ -1,0 +1,39 @@
+import type { OrderStatus } from "@/generated/prisma/enums";
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING: "নতুন",
+  ON_HOLD: "অপেক্ষায়",
+  CONFIRMED: "কনফার্ম",
+  PROCESSING: "প্যাকিং",
+  SHIPPED: "কুরিয়ারে",
+  DELIVERED: "ডেলিভারড",
+  CANCELLED: "বাতিল",
+  RETURNED: "ফেরত",
+};
+
+export const STATUS_STYLE: Record<OrderStatus, string> = {
+  PENDING: "bg-amber-100 text-amber-900",
+  ON_HOLD: "bg-slate-200 text-slate-800",
+  CONFIRMED: "bg-sky-100 text-sky-900",
+  PROCESSING: "bg-indigo-100 text-indigo-900",
+  SHIPPED: "bg-violet-100 text-violet-900",
+  DELIVERED: "bg-emerald-100 text-emerald-900",
+  CANCELLED: "bg-rose-100 text-rose-900",
+  RETURNED: "bg-orange-100 text-orange-900",
+};
+
+// কোন অবস্থা থেকে কোথায় যাওয়া যায় — বাতিল/ফেরত চূড়ান্ত (স্টক ফেরত যায়, তাই উল্টানো যায় না)
+export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ["CONFIRMED", "ON_HOLD", "CANCELLED"],
+  ON_HOLD: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "SHIPPED", "ON_HOLD", "CANCELLED"],
+  PROCESSING: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED", "RETURNED"],
+  DELIVERED: ["RETURNED"],
+  CANCELLED: [],
+  RETURNED: [],
+};
+
+export const RESTOCK_STATUSES: OrderStatus[] = ["CANCELLED", "RETURNED"];
+
+export const ORDER_STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];

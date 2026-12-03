@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, Search, User } from "lucide-react";
+import { Home, LayoutGrid, ShoppingBag, User } from "lucide-react";
+import { toBnDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -13,7 +14,12 @@ const items = [
     icon: LayoutGrid,
     match: (p: string) => p.startsWith("/products") || p.startsWith("/category"),
   },
-  { href: "/search", label: "খুঁজুন", icon: Search, match: (p: string) => p.startsWith("/search") },
+  {
+    href: "/cart",
+    label: "কার্ট",
+    icon: ShoppingBag,
+    match: (p: string) => p.startsWith("/cart") || p.startsWith("/checkout"),
+  },
   {
     href: "/account",
     label: "অ্যাকাউন্ট",
@@ -23,7 +29,7 @@ const items = [
 ];
 
 // মোবাইলে নিচের নেভিগেশন — বুড়ো আঙুলের নাগালে
-export function BottomNav() {
+export function BottomNav({ cartCount = 0 }: { cartCount?: number }) {
   const pathname = usePathname();
   return (
     <nav
@@ -38,12 +44,22 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
+                aria-label={
+                  href === "/cart" && cartCount > 0 ? `কার্ট, ${cartCount}টি পণ্য` : undefined
+                }
                 className={cn(
                   "flex flex-col items-center gap-0.5 py-2 text-[11px]",
                   active ? "text-brand" : "text-muted-foreground",
                 )}
               >
-                <Icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
+                <span className="relative">
+                  <Icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
+                  {href === "/cart" && cartCount > 0 ? (
+                    <span className="bg-brand text-brand-ink absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                      {toBnDigits(cartCount)}
+                    </span>
+                  ) : null}
+                </span>
                 {label}
               </Link>
             </li>

@@ -12,9 +12,9 @@
 | `/category/[slug]` | ক্যাটাগরির পণ্য (সাব-ক্যাটাগরিসহ), একই ফিল্টার | 🌐 | ২ | ✅ |
 | `/product/[slug]` | পণ্যের বিস্তারিত | 🌐 | ২ | ✅ |
 | `/search?q=` | সার্চ ফলাফল (একই ফিল্টার) | 🌐 | ২ | ✅ |
-| `/cart` | কার্ট | 🌐 | ৩ | ⏳ |
-| `/checkout` | চেকআউট (গেস্টও পারবে) | 🌐 | ৩ | ⏳ |
-| `/order/success/[orderNumber]` | অর্ডার সম্পন্ন | 🌐 | ৩ | ⏳ |
+| `/cart` | কার্ট | 🌐 | ৩ | ✅ |
+| `/checkout` | চেকআউট (গেস্টও পারবে) | 🌐 | ৩ | ✅ |
+| `/order/success/[orderNumber]` | অর্ডার সম্পন্ন | 🌐 | ৩ | ✅ |
 | `/track-order` | অর্ডার ট্র্যাক (অর্ডার নম্বর + ফোন) | 🌐 | ৩ | ⏳ |
 | `/account` | প্রোফাইল | 👤 | ১ | ✅ |
 | `/account/orders` | অর্ডার হিস্টোরি | 👤 | ৩ | ⏳ |
@@ -42,8 +42,8 @@
 | `/admin/products/[id]` | পণ্য এডিট | `products:edit` | ২ | ✅ |
 | `/admin/categories` | ক্যাটাগরি | `products:edit` | ২ | ✅ |
 | `/admin/brands` | ব্র্যান্ড | `products:edit` | ২ | ✅ |
-| `/admin/orders` | অর্ডার তালিকা (`?status=&q=&from=&to=`) | `orders:view` | ৪ | ⏳ |
-| `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৪ | ⏳ |
+| `/admin/orders` | অর্ডার তালিকা (`?status=&q=`) | `orders:view` | ৩ | ✅ |
+| `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৩ | ✅ |
 | `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ⏳ |
 | `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ⏳ |
 | `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ⏳ |
@@ -96,12 +96,12 @@
 | ফাইল | অ্যাকশন | প্রবেশ | অবস্থা |
 | --- | --- | --- | --- |
 | `auth.ts` | `loginAction`, `registerAction`, `logoutAction` | 🌐 | ✅ |
-| `cart.ts` | `addToCart`, `updateCartItem`, `removeCartItem`, `mergeGuestCart` | 🌐 | ⏳ |
-| `checkout.ts` | `placeOrder` (দাম সার্ভারে হিসাব, স্টক কমানো ট্রানজ্যাকশনে), `applyCoupon` | 🌐 | ⏳ |
+| `cart.ts` | `addToCart`, `updateCartItem`, `removeCartItem` | 🌐 | ✅ |
+| `checkout.ts` | `placeOrder` (দাম সার্ভারে হিসাব, স্টক কমানো ট্রানজ্যাকশনে), `previewCoupon` | 🌐 | ✅ |
 | `account.ts` | `updateProfile`, `saveAddress`, `toggleWishlist` | 👤 | ⏳ |
 | `admin/products.ts` | `saveProduct`, `setProductFlag`, `deleteProduct` (অর্ডার থাকলে নিষ্ক্রিয়) | `products:edit` | ✅ |
 | `admin/categories.ts` | `saveCategory`, `deleteCategory`, `saveBrand`, `deleteBrand` | `products:edit` | ✅ |
-| `admin/orders.ts` | `createManualOrder`, `updateOrder`, `updateOrderStatus`, `addOrderNote`, `receiveReturn`, `bookCourier` | `orders:update` | ⏳ |
+| `admin/orders.ts` | `createManualOrder`, `updateOrder`, `updateOrderStatus` ✅ (ফেজ ৩), `addOrderNote`, `receiveReturn`, `bookCourier` | `orders:update` | ⏳ |
 | `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
 | `admin/coupons.ts` | কুপন CRUD | `coupons:manage` | ⏳ |
 | `admin/staff.ts` | `createStaff`, `changeRole` | `staff:manage` | ⏳ |

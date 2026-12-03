@@ -52,12 +52,20 @@ export const variantSchema = z.object({
   stock: z.coerce.number({ error: "স্টক সংখ্যা দিন" }).int("পূর্ণ সংখ্যা দিন").min(0, "স্টক ০ বা বেশি"),
 });
 
+// পণ্যের বৈশিষ্ট্য — খালি সারি বাদ
+export const specsSchema = z
+  .array(z.object({ label: z.string().trim().max(40), value: z.string().trim().max(200) }))
+  .max(20, "সর্বোচ্চ ২০টি বৈশিষ্ট্য")
+  .transform((rows) => rows.filter((r) => r.label && r.value))
+  .default([]);
+
 export const productSchema = z
   .object({
     name: z.string().trim().min(2, "পণ্যের নাম দিন").max(150),
     nameBn: z.string().trim().max(150).optional().or(z.literal("")),
     slug: slugField,
     description: z.string().trim().max(5000).optional().or(z.literal("")),
+    specs: specsSchema,
     basePrice: money("সঠিক দাম দিন"),
     salePrice: optionalMoney,
     categoryId: z.string().min(1, "ক্যাটাগরি বাছাই করুন"),
@@ -65,23 +73,34 @@ export const productSchema = z
     isActive: z.boolean().default(true),
     isFeatured: z.boolean().default(false),
     images: z
-      .array(z.object({ url: z.string().min(1), alt: z.string().max(150).optional().or(z.literal("")) }))
+      .array(
+        z.object({ url: z.string().min(1), alt: z.string().max(150).optional().or(z.literal("")) }),
+      )
       .max(10, "সর্বোচ্চ ১০টি ছবি"),
     variants: z.array(variantSchema).min(1, "অন্তত একটি ভ্যারিয়েন্ট লাগবে").max(100),
   })
   .superRefine((d, ctx) => {
     if (d.salePrice !== null && Number(d.salePrice) >= Number(d.basePrice)) {
-      ctx.addIssue({ code: "custom", path: ["salePrice"], message: "সেল প্রাইস আসল দামের চেয়ে কম হতে হবে" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["salePrice"],
+        message: "সেল প্রাইস আসল দামের চেয়ে কম হতে হবে",
+      });
     }
     const skus = new Set<string>();
     const combos = new Set<string>();
     d.variants.forEach((v, i) => {
       const sku = v.sku.toUpperCase();
-      if (skus.has(sku)) ctx.addIssue({ code: "custom", path: ["variants", i, "sku"], message: "একই SKU দুবার" });
+      if (skus.has(sku))
+        ctx.addIssue({ code: "custom", path: ["variants", i, "sku"], message: "একই SKU দুবার" });
       skus.add(sku);
       const combo = `${v.size ?? ""}|${v.color ?? ""}`.toLowerCase();
       if (combos.has(combo)) {
-        ctx.addIssue({ code: "custom", path: ["variants", i, "size"], message: "একই সাইজ/কালার দুবার" });
+        ctx.addIssue({
+          code: "custom",
+          path: ["variants", i, "size"],
+          message: "একই সাইজ/কালার দুবার",
+        });
       }
       combos.add(combo);
     });

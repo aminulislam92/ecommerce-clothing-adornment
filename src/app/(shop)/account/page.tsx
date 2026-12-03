@@ -37,7 +37,7 @@ async function AccountDetails() {
           <dt className="text-muted-foreground">ইমেইল</dt>
           <dd>{user.email ?? "—"}</dd>
         </dl>
-        <p className="text-sm text-muted-foreground">অর্ডার হিস্টোরি ও ঠিকানা বই ফেজ ৩-এ যোগ হবে।</p>
+        <p className="text-muted-foreground text-sm">অর্ডার হিস্টোরি ও ঠিকানা বই ফেজ ৩-এ যোগ হবে।</p>
         <div className="flex gap-2">
           {isStaff(user.role) ? (
             <Button size="sm" nativeButton={false} render={<Link href="/admin" />}>

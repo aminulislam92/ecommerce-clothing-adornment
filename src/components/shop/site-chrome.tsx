@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { MessageCircle, Phone } from "lucide-react";
+import { Suspense } from "react";
+import { MessageCircle, Phone, ShoppingBag } from "lucide-react";
+import { getCartCount } from "@/lib/cart";
+import { BottomNav } from "@/components/shop/bottom-nav";
 import { getCategoryTree, getSite } from "@/lib/catalog";
-import { formatBDT } from "@/lib/format";
+import { formatBDT, toBnDigits } from "@/lib/format";
 import { SearchBox } from "@/components/shop/search-box";
 import { MobileMenu } from "@/components/shop/mobile-menu";
 
@@ -44,6 +47,9 @@ export async function SiteHeader() {
         <Link href="/account" className="ml-auto hidden text-sm font-medium md:ml-4 md:block">
           অ্যাকাউন্ট
         </Link>
+        <Suspense fallback={<CartLinkShell count={0} />}>
+          <CartLink />
+        </Suspense>
       </div>
       <div className="px-4 pb-3 md:hidden">
         <SearchBox />
@@ -72,6 +78,35 @@ export async function SiteHeader() {
       </nav>
     </header>
   );
+}
+
+// কার্ট কুকি-নির্ভর — আলাদা Suspense, যাতে হেডারের বাকিটা আগে আসে
+async function CartLink() {
+  const count = await getCartCount();
+  return <CartLinkShell count={count} />;
+}
+
+function CartLinkShell({ count }: { count: number }) {
+  return (
+    <Link
+      href="/cart"
+      aria-label={count ? `কার্ট, ${count}টি পণ্য` : "কার্ট"}
+      className="relative ml-auto hidden size-10 place-items-center rounded-full md:ml-2 md:grid"
+    >
+      <ShoppingBag className="size-5" />
+      {count ? (
+        <span className="bg-brand text-brand-ink absolute top-0.5 right-0 grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[11px] leading-none font-semibold">
+          {toBnDigits(count)}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** মোবাইলের নিচের নেভ — কার্টের সংখ্যা সার্ভার থেকে */
+export async function BottomNavWithCart() {
+  const count = await getCartCount();
+  return <BottomNav cartCount={count} />;
 }
 
 export function HeaderSkeleton() {
@@ -114,6 +149,7 @@ export async function SiteFooter() {
           <p className="font-medium">ডেলিভারি</p>
           <ul className="text-muted-foreground mt-2 grid gap-1.5 text-sm">
             <li>ঢাকার ভেতরে {formatBDT(site.deliveryInsideDhaka)}</li>
+            <li>ঢাকার আশেপাশে {formatBDT(site.deliverySubDhaka)}</li>
             <li>ঢাকার বাইরে {formatBDT(site.deliveryOutsideDhaka)}</li>
             <li>সারা দেশে ক্যাশ অন ডেলিভারি</li>
           </ul>

@@ -83,11 +83,14 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 ### Coupon
 `type`: PERCENT বা FIXED। `minOrder`, `maxUses`, `usedCount`, `expiresAt`। অর্ডার সফল হলে `usedCount` বাড়ে (একই ট্রানজ্যাকশনে)।
 
+### Product.specs
+কাস্টমার যা জানতে চায় (কাপড়, ঝুল, ম্যাটেরিয়াল, মেয়াদ…) — `[{ "label": "কাপড়", "value": "সুতি" }]`, সর্বোচ্চ ২০টি। ফিল্টারে লাগে এমন জিনিস (সাইজ, কালার) এখানে নয়, ভ্যারিয়েন্টে।
+
 ### Setting (white-label)
 | key | value (JSON) উদাহরণ |
 | --- | --- |
 | `site` | `{ name, phone, primaryColor, logo }` |
-| `delivery` | `{ insideDhaka: 70, outsideDhaka: 130 }` |
+| `delivery` | `{ insideDhaka: 70, subDhaka: 100, outsideDhaka: 130 }` — ঢাকা / আশেপাশে / বাইরে |
 | `payment` | `{ codEnabled, sslcommerzEnabled }` (কী থাকবে env-এ) |
 | `sms` | `{ enabled, provider, templates }` |
 
@@ -135,4 +138,13 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 | নাম | কী |
 | --- | --- |
 | `0001_init` | প্রাথমিক স্কিমা (১৫টি মডেল, ৫টি enum) |
+| `20261202213159_product_specs` | `Product.specs` (JSON: `[{label, value}]`) — পণ্যের বৈশিষ্ট্য |
 | `20261202211302_product_min_price_stock` | `Product.minPrice`, `Product.totalStock` (ডিনরমালাইজড, `saveProduct` হিসাব করে) + ইনডেক্স; পুরোনো পণ্যের মান backfill |
+
+
+### ফেজ ৩-এর migration — `20261202215235_order_zone_source_hold`
+
+- নতুন enum `DeliveryZone` (INSIDE_DHAKA / SUB_DHAKA / OUTSIDE_DHAKA) ও `OrderSource` (WEBSITE, FACEBOOK, MESSENGER, WHATSAPP, PHONE, INSTAGRAM, TIKTOK, OTHER)
+- `OrderStatus`-এ `ON_HOLD` (কাস্টমার পরে নেবে / টাকার অপেক্ষা)
+- `Order`-এ `source` (ডিফল্ট WEBSITE) ও `deliveryZone` — রিপোর্ট ও কুরিয়ার চার্জ মেলানোর জন্য
+- `Order.shippingAddress` JSON এখন: `{ division, district, districtEn, area, address }`

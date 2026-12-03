@@ -62,6 +62,7 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
     nameBn: d.nameBn || null,
     slug,
     description: d.description || null,
+    specs: d.specs,
     basePrice: d.basePrice,
     salePrice: d.salePrice,
     categoryId: d.categoryId,

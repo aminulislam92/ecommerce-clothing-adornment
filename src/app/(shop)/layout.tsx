@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { BottomNav } from "@/components/shop/bottom-nav";
 import {
+  BottomNavWithCart,
   BrandStyle,
   ChatButton,
   HeaderSkeleton,
@@ -24,9 +24,9 @@ export default function ShopLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={null}>
         <ChatButton />
       </Suspense>
-      {/* usePathname রিকোয়েস্ট-নির্ভর — cacheComponents-এ Suspense লাগে */}
+      {/* কুকি ও usePathname রিকোয়েস্ট-নির্ভর — cacheComponents-এ Suspense লাগে */}
       <Suspense fallback={null}>
-        <BottomNav />
+        <BottomNavWithCart />
       </Suspense>
     </div>
   );
