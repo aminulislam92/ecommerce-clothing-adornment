@@ -11,6 +11,7 @@ import { generateOrderNumber } from "@/lib/format";
 import { rateLimit } from "@/lib/rate-limit";
 import { computeTotals, deliveryChargeFor, evaluateCoupon } from "@/lib/pricing";
 import { notifyOwnerNewOrder } from "@/lib/notify";
+import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { checkoutSchema, type CheckoutInput } from "@/validations/checkout";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
@@ -86,18 +87,10 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   let orderNumber = "";
   try {
     orderNumber = await prisma.$transaction(async (tx) => {
-      // স্টক কমানো — একই সময়ে দুজন শেষ পিসটা কিনতে চাইলে একজনই পাবে
-      for (const l of lines) {
-        const res = await tx.productVariant.updateMany({
-          where: { id: l.variantId, stock: { gte: l.quantity } },
-          data: { stock: { decrement: l.quantity } },
-        });
-        if (res.count === 0) throw new CheckoutError(`"${l.title}" এর স্টক শেষ হয়ে গেছে`);
-        await tx.product.update({
-          where: { id: l.productId },
-          data: { totalStock: { decrement: l.quantity } },
-        });
-      }
+      await takeStock(
+        tx,
+        lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, title: l.title })),
+      );
       if (couponId) {
         const used = await tx.coupon.updateMany({
           where: {
@@ -109,9 +102,7 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
         if (used.count === 0) throw new CheckoutError("কুপনটি আর ব্যবহার করা যাবে না");
       }
 
-      let number = generateOrderNumber();
-      for (let i = 0; i < 5 && (await tx.order.findUnique({ where: { orderNumber: number } })); i++)
-        number = generateOrderNumber();
+      const number = await uniqueOrderNumber(tx, generateOrderNumber);
 
       await tx.order.create({
         data: {
@@ -135,6 +126,7 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
           discount: totals.discount,
           total: totals.total,
           couponId,
+          activity: { create: { kind: "CREATED", message: "ওয়েবসাইট থেকে অর্ডার" } },
           items: {
             create: lines.map((l) => ({
               variantId: l.variantId,
@@ -150,7 +142,8 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
       return number;
     });
   } catch (e) {
-    if (e instanceof CheckoutError) return { ok: false, error: e.message };
+    if (e instanceof CheckoutError || e instanceof StockError)
+      return { ok: false, error: e.message };
     console.error("[order] placeOrder failed", e);
     return { ok: false, error: "অর্ডার সেভ করা যায়নি — আবার চেষ্টা করুন বা ফোন করুন" };
   }

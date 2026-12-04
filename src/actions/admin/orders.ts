@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { NEXT_STATUS, ORDER_STATUSES, RESTOCK_STATUSES, STATUS_LABEL } from "@/lib/order-status";
 import type { ActionResult } from "@/lib/action-result";
+import { returnStock } from "@/lib/order-stock";
 
 const schema = z.object({ id: z.string().min(1).max(40), status: z.enum(ORDER_STATUSES) });
 
@@ -42,20 +43,15 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
         },
       });
       if (changed.count === 0) throw new Error("STALE");
-      if (restock) {
-        for (const item of order.items) {
-          if (!item.variantId) continue; // পণ্য মুছে ফেলা হয়েছে
-          const v = await tx.productVariant.update({
-            where: { id: item.variantId },
-            data: { stock: { increment: item.quantity } },
-            select: { productId: true },
-          });
-          await tx.product.update({
-            where: { id: v.productId },
-            data: { totalStock: { increment: item.quantity } },
-          });
-        }
-      }
+      if (restock) await returnStock(tx, order.items);
+      await tx.orderActivity.create({
+        data: {
+          orderId: order.id,
+          kind: "STATUS_CHANGED",
+          message: `${STATUS_LABEL[order.status]} → ${STATUS_LABEL[next]}${restock ? " (স্টক ফেরত)" : ""}`,
+          userId: user.id,
+        },
+      });
     });
   } catch (e) {
     if (e instanceof Error && e.message === "STALE")
@@ -66,4 +62,24 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
   if (restock) updateTag("catalog");
   refresh();
   return { ok: true, message: `অর্ডার এখন "${STATUS_LABEL[next]}"` };
+}
+
+const noteSchema = z.object({
+  id: z.string().min(1).max(40),
+  message: z.string().trim().min(1, "নোট লিখুন").max(1000),
+});
+
+/** মালিকের নিজের নোট — যেমন "বিকাশে ১৩০ টাকা অগ্রিম পেয়েছি", কাস্টমার দেখেন না */
+export async function addOrderNote(id: string, message: string): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "orders:update")) return { ok: false, error: "অনুমতি নেই" };
+  const parsed = noteSchema.safeParse({ id, message });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const exists = await prisma.order.count({ where: { id: parsed.data.id } });
+  if (!exists) return { ok: false, error: "অর্ডার পাওয়া যায়নি" };
+  await prisma.orderActivity.create({
+    data: { orderId: parsed.data.id, kind: "NOTE", message: parsed.data.message, userId: user.id },
+  });
+  refresh();
+  return { ok: true, message: "নোট যোগ হয়েছে" };
 }

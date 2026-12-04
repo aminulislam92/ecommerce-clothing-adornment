@@ -148,3 +148,10 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `OrderStatus`-এ `ON_HOLD` (কাস্টমার পরে নেবে / টাকার অপেক্ষা)
 - `Order`-এ `source` (ডিফল্ট WEBSITE) ও `deliveryZone` — রিপোর্ট ও কুরিয়ার চার্জ মেলানোর জন্য
 - `Order.shippingAddress` JSON এখন: `{ division, district, districtEn, area, address }`
+
+### ফেজ ৪-এর migration — `20261204143547_order_ops`
+
+- `Order.advancePaid` — বিকাশ/নগদে আগে পাওয়া টাকা; কুরিয়ারে আদায় = `total − advancePaid`
+- `Order.createdById` → `User` (relation `OrderCreatedBy`) — হাতে তোলা অর্ডার কে তুলেছেন
+- নতুন `OrderActivity` (`CREATED` / `STATUS_CHANGED` / `NOTE`) — অর্ডারের ইতিহাস ও মালিকের নিজের নোট; কাস্টমার কখনো দেখেন না
+- `User.orders` relation-এর নাম এখন `OrderCustomer` (ডাটাবেসে কোনো বদল নেই)

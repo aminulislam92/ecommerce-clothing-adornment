@@ -47,6 +47,12 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           <AdminMobileMenu items={items} shopName={site.name} />
           <span className="truncate font-semibold md:hidden">{site.name}</span>
           <div className="ml-auto flex items-center gap-2">
+            {can(user.role, "orders:update") ? (
+              <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/admin/orders/new" />}>
+                <Plus /> <span className="hidden sm:inline">নতুন অর্ডার</span>
+                <span className="sm:hidden">অর্ডার</span>
+              </Button>
+            ) : null}
             {can(user.role, "products:edit") ? (
               <Button size="sm" nativeButton={false} render={<Link href="/admin/products/new" />}>
                 <Plus /> <span className="hidden sm:inline">নতুন পণ্য</span>

@@ -197,3 +197,15 @@
     }
   }
 }
+
+/* ইনভয়েস প্রিন্ট: A4, ব্রাউজারের হেডার-ফুটার ছাড়া যতটা সম্ভব */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  [data-sonner-toaster],
+  #__next-route-announcer__ {
+    display: none !important;
+  }
+}

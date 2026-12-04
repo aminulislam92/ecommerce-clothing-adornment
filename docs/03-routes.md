@@ -44,8 +44,8 @@
 | `/admin/brands` | ব্র্যান্ড | `products:edit` | ২ | ✅ |
 | `/admin/orders` | অর্ডার তালিকা (`?status=&q=`) | `orders:view` | ৩ | ✅ |
 | `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৩ | ✅ |
-| `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ⏳ |
-| `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ⏳ |
+| `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ✅ |
+| `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ✅ |
 | `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ⏳ |
 | `/admin/courier` | কুরিয়ার অর্ডার ও স্ট্যাটাস টাইমলাইন | `orders:view` | ৪ | ⏳ |
 | `/admin/reports/courier` | কুরিয়ার সেটেলমেন্ট | `reports:view` | ৪ | ⏳ |

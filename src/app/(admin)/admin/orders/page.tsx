@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Phone } from "lucide-react";
+import { Phone, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
@@ -79,7 +79,18 @@ async function Orders({
 
   return (
     <>
-      <PageHeader title="অর্ডার" description="নতুন অর্ডারে ফোন করে কনফার্ম করুন, তারপর কুরিয়ারে দিন।" />
+      <PageHeader
+        title="অর্ডার"
+        description="নতুন অর্ডারে ফোন করে কনফার্ম করুন, তারপর কুরিয়ারে দিন।"
+        actions={
+          <Link
+            href="/admin/orders/new"
+            className="bg-primary text-primary-foreground inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium"
+          >
+            <Plus className="size-4" /> নতুন অর্ডার
+          </Link>
+        }
+      />
       <SearchForm placeholder="ফোন, নাম বা অর্ডার নম্বর" defaultValue={q}>
         {status ? <input type="hidden" name="status" value={status} /> : null}
       </SearchForm>

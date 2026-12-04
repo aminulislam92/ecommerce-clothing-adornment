@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MessageCircle, Phone } from "lucide-react";
+import { ArrowLeft, MessageCircle, Phone, Printer } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
@@ -12,6 +12,7 @@ import { ZONE_LABEL } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusChanger } from "@/components/admin/order-status-changer";
+import { OrderNoteForm } from "@/components/admin/order-note-form";
 
 export const metadata: Metadata = { title: "অর্ডারের বিস্তারিত" };
 
@@ -62,7 +63,12 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
   const { id } = await params;
   const order = await prisma.order.findUnique({
     where: { id },
-    include: { items: true, coupon: { select: { code: true } } },
+    include: {
+      items: true,
+      coupon: { select: { code: true } },
+      createdBy: { select: { name: true } },
+      activity: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
+    },
   });
   if (!order) notFound();
 
@@ -99,7 +105,15 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
         </div>
         <p className="text-muted-foreground mt-1 text-sm">
           {dateFmt.format(order.createdAt)} · {SOURCE_LABEL[order.source]} থেকে
+          {order.createdBy?.name ? ` · তুলেছেন ${order.createdBy.name}` : ""}
         </p>
+        <Link
+          href={`/admin/orders/${order.id}/invoice`}
+          target="_blank"
+          className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
+        >
+          <Printer className="size-4" /> ইনভয়েস প্রিন্ট
+        </Link>
       </div>
 
       {can(user.role, "orders:update") ? (
@@ -181,6 +195,18 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
               <dt>মোট</dt>
               <dd>{formatBDT(order.total)}</dd>
             </div>
+            {Number(order.advancePaid) > 0 ? (
+              <>
+                <div className="flex justify-between">
+                  <dt>অগ্রিম পেয়েছেন</dt>
+                  <dd>−{formatBDT(order.advancePaid)}</dd>
+                </div>
+                <div className="bg-shelf flex justify-between rounded-md px-2 py-1 font-semibold">
+                  <dt>কুরিয়ারে তুলবে</dt>
+                  <dd>{formatBDT(Math.max(0, Number(order.total) - Number(order.advancePaid)))}</dd>
+                </div>
+              </>
+            ) : null}
             <div className="text-muted-foreground flex justify-between text-xs">
               <dt>পেমেন্ট</dt>
               <dd>
@@ -191,6 +217,31 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
           </dl>
         </Card>
       </div>
+
+      <Card title="নোট ও ইতিহাস">
+        {can(user.role, "orders:update") ? <OrderNoteForm id={order.id} /> : null}
+        <ol className="mt-4 grid gap-3 border-l pl-4">
+          {order.activity.map((a) => (
+            <li key={a.id} className="relative text-sm">
+              <span
+                className={cn(
+                  "absolute top-1.5 -left-[21px] size-2.5 rounded-full",
+                  a.kind === "NOTE" ? "bg-amber-500" : "bg-muted-foreground/50",
+                )}
+                aria-hidden
+              />
+              <p className={cn(a.kind === "NOTE" && "font-medium")}>{a.message}</p>
+              <p className="text-muted-foreground text-xs">
+                {dateFmt.format(a.createdAt)}
+                {a.user?.name ? ` · ${a.user.name}` : ""}
+              </p>
+            </li>
+          ))}
+          {order.activity.length === 0 ? (
+            <li className="text-muted-foreground text-sm">এখনো কোনো নোট নেই।</li>
+          ) : null}
+        </ol>
+      </Card>
     </div>
   );
 }
