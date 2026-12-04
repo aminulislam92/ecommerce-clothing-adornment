@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Phone, Plus } from "lucide-react";
+import { Phone, Plus, Tag } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
@@ -33,6 +33,8 @@ const dateFmt = new Intl.DateTimeFormat("bn-BD", {
   timeZone: "Asia/Dhaka",
 });
 
+const fiveMinutesAgo = () => new Date(Date.now() - 5 * 60 * 1000);
+
 async function Orders({
   searchParams,
 }: {
@@ -58,7 +60,7 @@ async function Orders({
     : {};
   const where: Prisma.OrderWhereInput = { ...search, ...(status ? { status } : {}) };
 
-  const [total, orders, counts] = await Promise.all([
+  const [total, orders, counts, incomplete] = await Promise.all([
     prisma.order.count({ where }),
     prisma.order.findMany({
       where,
@@ -67,6 +69,7 @@ async function Orders({
       include: { _count: { select: { items: true } } },
     }),
     prisma.order.groupBy({ by: ["status"], where: search, _count: { _all: true } }),
+    prisma.incompleteCheckout.count({ where: { updatedAt: { lt: fiveMinutesAgo() } } }),
   ]);
   const countOf = (s: OrderStatus) => counts.find((c) => c.status === s)?._count._all ?? 0;
   const all = counts.reduce((n, c) => n + c._count._all, 0);
@@ -121,6 +124,29 @@ async function Orders({
           })}
         </ul>
       </nav>
+
+      {incomplete > 0 ? (
+        <Link
+          href="/admin/orders/incomplete"
+          className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950"
+        >
+          <span>
+            <span className="font-semibold">{incomplete}জন</span> চেকআউটে নম্বর দিয়ে অর্ডার শেষ করেননি
+            — ফোন করুন
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      ) : null}
+
+      {status && ["CONFIRMED", "PROCESSING"].includes(status) && total > 0 ? (
+        <Link
+          href={`/admin/labels?status=${status}`}
+          target="_blank"
+          className="mb-3 inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
+        >
+          <Tag className="size-4" /> {total}টি অর্ডারের কুরিয়ার লেবেল প্রিন্ট
+        </Link>
+      ) : null}
 
       {orders.length === 0 ? (
         <p className="text-muted-foreground rounded-xl border border-dashed p-10 text-center text-sm">

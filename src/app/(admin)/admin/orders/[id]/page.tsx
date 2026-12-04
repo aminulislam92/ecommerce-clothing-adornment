@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MessageCircle, Pencil, Phone, Printer } from "lucide-react";
+import { ArrowLeft, MessageCircle, Pencil, Phone, Printer, Tag } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
@@ -115,6 +115,13 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
         >
           <Printer className="size-4" /> ইনভয়েস প্রিন্ট
         </Link>
+        <Link
+          href={`/admin/labels?ids=${order.id}`}
+          target="_blank"
+          className="mt-3 ml-2 inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
+        >
+          <Tag className="size-4" /> লেবেল
+        </Link>
         {can(user.role, "orders:update") && EDITABLE.includes(order.status) ? (
           <Link
             href={`/admin/orders/${order.id}/edit`}
@@ -124,6 +131,16 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
           </Link>
         ) : null}
       </div>
+
+      {order.status === "RETURN_PENDING" ? (
+        <Link
+          href="/admin/returns"
+          className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900"
+        >
+          পার্সেল হাতে পেলে <span className="font-semibold underline">রিটার্ন পেজ</span> থেকে রিসিভ
+          করুন — ভালো থাকলে স্টকে ফিরবে।
+        </Link>
+      ) : null}
 
       {can(user.role, "orders:update") ? (
         <Card title="অবস্থা বদলান">

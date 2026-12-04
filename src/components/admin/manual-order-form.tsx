@@ -73,23 +73,27 @@ export type OrderFormInitial = {
 export function ManualOrderForm({
   rates,
   edit,
+  prefill,
 }: {
   rates: DeliveryRates;
   edit?: OrderFormInitial;
+  // অসম্পূর্ণ চেকআউট থেকে নতুন অর্ডার — আগে থেকে পূরণ, কিন্তু নতুন অর্ডার হিসেবেই সেভ
+  prefill?: Partial<OrderFormInitial>;
 }) {
-  const [source, setSource] = useState<OrderFormInitial["source"]>(edit?.source ?? "FACEBOOK");
-  const [phone, setPhone] = useState(edit?.phone ?? "");
-  const [name, setName] = useState(edit?.name ?? "");
-  const [district, setDistrict] = useState(edit?.district ?? "");
-  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">(edit?.dhakaArea ?? "");
-  const [area, setArea] = useState(edit?.area ?? "");
-  const [address, setAddress] = useState(edit?.address ?? "");
+  const init: Partial<OrderFormInitial> | undefined = edit ?? prefill;
+  const [source, setSource] = useState<OrderFormInitial["source"]>(init?.source ?? "FACEBOOK");
+  const [phone, setPhone] = useState(init?.phone ?? "");
+  const [name, setName] = useState(init?.name ?? "");
+  const [district, setDistrict] = useState(init?.district ?? "");
+  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">(init?.dhakaArea ?? "");
+  const [area, setArea] = useState(init?.area ?? "");
+  const [address, setAddress] = useState(init?.address ?? "");
   const [customer, setCustomer] = useState<CustomerLookup | null | "new">(null);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickableVariant[]>([]);
   const [searching, startSearch] = useTransition();
-  const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
+  const [lines, setLines] = useState<Line[]>(init?.lines ?? []);
 
   const [delivery, setDelivery] = useState(edit ? String(edit.delivery) : "");
   // এডিটে আগের চার্জ রাখা হয় — জেলা বদলালেও নিজে থেকে বদলায় না
@@ -491,7 +495,7 @@ export function ManualOrderForm({
               id="note"
               rows={2}
               placeholder="যেমন: বিকেলে ফোন দেবেন"
-              defaultValue={edit?.note}
+              defaultValue={init?.note}
             />
           </div>
           <div className={cn("grid gap-2", edit && "hidden")}>

@@ -29,8 +29,8 @@ export async function listCustomers(opts: {
     : Prisma.empty;
   const having =
     opts.filter === "risky"
-      ? Prisma.sql`HAVING COUNT(*) FILTER (WHERE o.status IN ('CANCELLED','RETURNED')) >= 2
-          AND COUNT(*) FILTER (WHERE o.status IN ('CANCELLED','RETURNED')) >= COUNT(*) FILTER (WHERE o.status = 'DELIVERED')`
+      ? Prisma.sql`HAVING COUNT(*) FILTER (WHERE o.status IN ('CANCELLED','RETURN_PENDING','RETURNED')) >= 2
+          AND COUNT(*) FILTER (WHERE o.status IN ('CANCELLED','RETURN_PENDING','RETURNED')) >= COUNT(*) FILTER (WHERE o.status = 'DELIVERED')`
       : opts.filter === "repeat"
         ? Prisma.sql`HAVING COUNT(*) FILTER (WHERE o.status = 'DELIVERED') >= 2`
         : opts.filter === "blocked"
@@ -60,7 +60,7 @@ export async function listCustomers(opts: {
         (ARRAY_AGG(o."customerName" ORDER BY o."createdAt" DESC))[1] AS name,
         COUNT(*) AS orders,
         COUNT(*) FILTER (WHERE o.status = 'DELIVERED') AS delivered,
-        COUNT(*) FILTER (WHERE o.status IN ('CANCELLED','RETURNED')) AS failed,
+        COUNT(*) FILTER (WHERE o.status IN ('CANCELLED','RETURN_PENDING','RETURNED')) AS failed,
         SUM(o.total) FILTER (WHERE o.status = 'DELIVERED') AS spent,
         MAX(o."createdAt") AS last,
         EXISTS (SELECT 1 FROM "BlockedPhone" b WHERE b.phone = o."customerPhone") AS blocked

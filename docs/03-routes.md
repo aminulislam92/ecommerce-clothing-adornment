@@ -49,14 +49,14 @@
 | `/admin/customers/[phone]` | কাস্টমারের অর্ডার, ব্লক | `customers:view` | ৪ | ✅ |
 | `/admin/pages` | পেজ ও নীতি এডিট | `settings:manage` | ৪ | ✅ |
 | `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ✅ |
-| `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ⏳ |
+| `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ✅ |
 | `/admin/courier` | কুরিয়ার অর্ডার ও স্ট্যাটাস টাইমলাইন | `orders:view` | ৪ | ⏳ |
 | `/admin/reports/courier` | কুরিয়ার সেটেলমেন্ট | `reports:view` | ৪ | ⏳ |
 | `/admin/reports/stock` | স্টক রিপোর্ট (পণ্য/ভ্যারিয়েন্ট/ক্যাটাগরি/ব্র্যান্ড) | `reports:view` | ৪ | ⏳ |
 | `/admin/reports/products` | লাভজনক বনাম ঝুঁকিপূর্ণ পণ্য | `reports:view` | ৪ | ⏳ |
 | `/admin/inbox` | ওমনিচ্যানেল ইনবক্স + AI | `orders:update` | ৭ | ⏳ |
-| `/admin/orders/incomplete` | Incomplete (অ্যাবান্ডনড) চেকআউট | `orders:view` | ৪ | ⏳ |
-| `/admin/orders/[id]/label` | কুরিয়ার লেবেল প্রিন্ট | `orders:view` | ৪ | ⏳ |
+| `/admin/orders/incomplete` | Incomplete (অ্যাবান্ডনড) চেকআউট | `orders:view` | ৪ | ✅ |
+| `/admin/labels?ids=…` / `?status=CONFIRMED` (আগের পরিকল্পনা: `/admin/orders/[id]/label`) | কুরিয়ার লেবেল প্রিন্ট | `orders:view` | ৪ | ✅ |
 | `/admin/complaints` | কমপ্লেইন | `orders:update` | ৬ | ⏳ |
 | `/admin/expenses` | খরচ | `reports:view` | ৬ | ⏳ |
 | `/admin/reports/team` | টিম পারফরম্যান্স ও ইউজার অ্যাক্টিভিটি | `reports:view` | ৬ | ⏳ |

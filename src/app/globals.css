@@ -209,3 +209,13 @@
     display: none !important;
   }
 }
+
+/* কুরিয়ার লেবেল: প্রতিটি লেবেল আলাদা পাতায় (পাতার মাপ লেবেল পেজেই) */
+@media print {
+  .courier-label {
+    break-inside: avoid;
+  }
+  .courier-label:not(:last-child) {
+    break-after: page;
+  }
+}

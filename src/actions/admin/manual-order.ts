@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { generateOrderNumber } from "@/lib/format";
-import { unitPrice } from "@/lib/pricing";
+import { findPickableVariants, type PickableVariant } from "@/lib/order-variants";
 import { variantLabel } from "@/lib/cart";
 import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
@@ -64,61 +64,27 @@ export async function lookupCustomer(phoneInput: string): Promise<CustomerLookup
     address: addr.address ?? "",
     orders: orders.length,
     delivered: orders.filter((o) => o.status === "DELIVERED").length,
-    cancelled: orders.filter((o) => o.status === "CANCELLED" || o.status === "RETURNED").length,
+    cancelled: orders.filter((o) => ["CANCELLED", "RETURN_PENDING", "RETURNED"].includes(o.status))
+      .length,
     blocked,
   };
 }
 
-export type PickableVariant = {
-  variantId: string;
-  title: string;
-  variantInfo: string | null;
-  sku: string;
-  price: number;
-  stock: number;
-  image: string | null;
-};
+export type { PickableVariant };
 
 /** পণ্যের নাম বা SKU দিয়ে খোঁজা — অর্ডারে যোগ করার জন্য */
 export async function searchOrderProducts(q: string): Promise<PickableVariant[]> {
   if (!(await staff())) return [];
   const term = q.trim().slice(0, 60);
   if (term.length < 2) return [];
-  const variants = await prisma.productVariant.findMany({
-    where: {
-      product: { isActive: true },
-      OR: [
-        { sku: { contains: term, mode: "insensitive" } },
-        { product: { name: { contains: term, mode: "insensitive" } } },
-        { product: { nameBn: { contains: term, mode: "insensitive" } } },
-      ],
-    },
-    orderBy: [{ product: { name: "asc" } }, { sku: "asc" }],
-    take: 20,
-    include: {
-      product: {
-        select: {
-          name: true,
-          nameBn: true,
-          basePrice: true,
-          salePrice: true,
-          images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
-        },
-      },
-    },
+  return findPickableVariants({
+    product: { isActive: true },
+    OR: [
+      { sku: { contains: term, mode: "insensitive" } },
+      { product: { name: { contains: term, mode: "insensitive" } } },
+      { product: { nameBn: { contains: term, mode: "insensitive" } } },
+    ],
   });
-  return variants.map((v) => ({
-    variantId: v.id,
-    title: v.product.nameBn || v.product.name,
-    variantInfo: variantLabel(v),
-    sku: v.sku,
-    price: unitPrice(v.price === null ? null : Number(v.price), {
-      basePrice: Number(v.product.basePrice),
-      salePrice: v.product.salePrice === null ? null : Number(v.product.salePrice),
-    }),
-    stock: v.stock,
-    image: v.product.images[0]?.url ?? null,
-  }));
 }
 
 export async function createManualOrder(input: ManualOrderInput): Promise<ActionResult> {
@@ -201,6 +167,8 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
           activity: { create: activity },
         },
       });
+      // এই নম্বরের অসম্পূর্ণ চেকআউট থাকলে তা এখন অর্ডার হয়ে গেছে
+      await tx.incompleteCheckout.deleteMany({ where: { phone: data.phone } });
       return order.id;
     });
   } catch (e) {

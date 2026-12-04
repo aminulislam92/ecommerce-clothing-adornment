@@ -76,6 +76,10 @@ export const CUSTOMER_STATUS: Record<OrderStatus, { label: string; hint: string 
   SHIPPED: { label: "কুরিয়ারে আছে", hint: "কুরিয়ার থেকে ফোন এলে পণ্য বুঝে নিন।" },
   DELIVERED: { label: "ডেলিভারি হয়েছে", hint: "আমাদের থেকে কেনার জন্য ধন্যবাদ!" },
   CANCELLED: { label: "বাতিল হয়েছে", hint: "ভুল করে বাতিল হলে দোকানে ফোন করুন।" },
+  RETURN_PENDING: {
+    label: "ফেরত যাচ্ছে",
+    hint: "পার্সেলটি দোকানে ফেরত যাচ্ছে। প্রশ্ন থাকলে দোকানে ফোন করুন।",
+  },
   RETURNED: { label: "ফেরত এসেছে", hint: "বিস্তারিত জানতে দোকানে ফোন করুন।" },
 };
 

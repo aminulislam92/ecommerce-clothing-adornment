@@ -7,14 +7,14 @@ import { prisma } from "@/lib/prisma";
 import { getSite } from "@/lib/catalog";
 import { getCartLines, LAST_ORDER_COOKIE, readCartSessionId } from "@/lib/cart";
 import { getCurrentUser } from "@/lib/dal";
-import { generateOrderNumber } from "@/lib/format";
+import { BD_PHONE_REGEX, generateOrderNumber } from "@/lib/format";
 import { rateLimit } from "@/lib/rate-limit";
 import { computeTotals, deliveryChargeFor, evaluateCoupon } from "@/lib/pricing";
 import { notifyOwnerNewOrder } from "@/lib/notify";
 import { isPhoneBlocked } from "@/lib/customers";
 import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
-import { checkoutSchema, type CheckoutInput } from "@/validations/checkout";
+import { checkoutSchema, normalizePhone, type CheckoutInput } from "@/validations/checkout";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 
 async function findCoupon(code: string) {
@@ -146,6 +146,10 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
         },
       });
       await tx.cartItem.deleteMany({ where: { cart: { sessionId: sid } } });
+      // অর্ডার হয়ে গেছে — অসম্পূর্ণ তালিকা থেকে সরানো
+      await tx.incompleteCheckout.deleteMany({
+        where: { OR: [{ sessionId: sid }, { phone: data.phone }] },
+      });
       return number;
     });
   } catch (e) {
@@ -171,4 +175,49 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
     itemCount: lines.reduce((s, l) => s + l.quantity, 0),
   });
   redirect(`/order/success/${orderNumber}`);
+}
+
+/**
+ * চেকআউটে সঠিক ফোন নম্বর লিখলেই খসড়া রাখা — অর্ডার শেষ না করলে মালিক ফোন করে সাহায্য করতে পারেন।
+ * ফর্মের নিচে কাস্টমারকে জানানো থাকে।
+ */
+export async function saveCheckoutDraft(input: {
+  phone: string;
+  name?: string;
+  district?: string;
+  area?: string;
+  address?: string;
+}): Promise<void> {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  if (!rateLimit(`draft:${ip}`, 30, 10 * 60 * 1000).ok) return;
+  const phone = normalizePhone(String(input.phone ?? ""));
+  if (!BD_PHONE_REGEX.test(phone)) return;
+  const sid = await readCartSessionId();
+  if (!sid) return;
+  const lines = await getCartLines(sid);
+  if (lines.length === 0) return;
+  const cut = (v: unknown, n: number) =>
+    typeof v === "string" ? v.trim().slice(0, n) || null : null;
+  const district =
+    typeof input.district === "string" && findDistrict(input.district) ? input.district : null;
+  const data = {
+    phone,
+    name: cut(input.name, 80),
+    district,
+    area: cut(input.area, 80),
+    address: cut(input.address, 300),
+    items: lines.map((l) => ({
+      variantId: l.variantId,
+      title: l.title,
+      variantInfo: l.variantInfo,
+      quantity: l.quantity,
+      price: l.price,
+    })),
+    subtotal: lines.reduce((s, l) => s + l.price * l.quantity, 0),
+  };
+  await prisma.incompleteCheckout.upsert({
+    where: { sessionId: sid },
+    create: { sessionId: sid, ...data },
+    update: data,
+  });
 }

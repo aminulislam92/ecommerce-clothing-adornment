@@ -161,3 +161,8 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - নতুন `BlockedPhone` (ফোন, কারণ, কে ব্লক করেছেন) — ব্লক নম্বরে ওয়েবসাইট অর্ডার বন্ধ
 - `OrderActivityKind`-এ `EDITED` — অর্ডার এডিটের ইতিহাস
 - তথ্য পেজ `Setting` টেবিলে `page:<slug>` কী-তে (`{ title, body }`); না থাকলে কোডের ডিফল্ট লেখা
+
+### ফেজ ৪-এর migration — `20261204153147_returns_incomplete`
+
+- `OrderStatus`-এ `RETURN_PENDING` (কুরিয়ার ফেরত দিচ্ছে, পার্সেল এখনো হাতে আসেনি) — `RETURNED` হয় রিসিভের পর
+- নতুন `IncompleteCheckout` (কার্ট কুকি ধরে একটি; ফোন, নাম, ঠিকানা, পণ্যের স্ন্যাপশট) — অর্ডার হলে মুছে যায়

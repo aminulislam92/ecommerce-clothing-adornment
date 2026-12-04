@@ -12,6 +12,25 @@ import { returnStock } from "@/lib/order-stock";
 const schema = z.object({ id: z.string().min(1).max(40), status: z.enum(ORDER_STATUSES) });
 
 export async function updateOrderStatus(id: string, status: string): Promise<ActionResult> {
+  return changeStatus(id, status, null);
+}
+
+/** ফেরত পার্সেল হাতে পেলে — ভালো থাকলে স্টকে, নষ্ট হলে স্টকে না তুলে */
+export async function receiveReturn(id: string, damaged: boolean): Promise<ActionResult> {
+  return changeStatus(
+    id,
+    "RETURNED",
+    damaged ? "পার্সেল ক্ষতিগ্রস্ত — স্টকে তোলা হয়নি" : null,
+    !damaged,
+  );
+}
+
+async function changeStatus(
+  id: string,
+  status: string,
+  note: string | null,
+  restockOverride?: boolean,
+): Promise<ActionResult> {
   const user = await getCurrentUser();
   if (!user || !can(user.role, "orders:update")) return { ok: false, error: "অনুমতি নেই" };
   const parsed = schema.safeParse({ id, status });
@@ -29,7 +48,7 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
       error: `"${STATUS_LABEL[order.status]}" থেকে "${STATUS_LABEL[next]}" করা যায় না`,
     };
 
-  const restock = RESTOCK_STATUSES.includes(next);
+  const restock = restockOverride ?? RESTOCK_STATUSES.includes(next);
   try {
     await prisma.$transaction(async (tx) => {
       // শর্তসহ আপডেট — দুই ট্যাবে একসাথে চাপলেও স্টক দুবার ফেরত যাবে না
@@ -48,7 +67,7 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
         data: {
           orderId: order.id,
           kind: "STATUS_CHANGED",
-          message: `${STATUS_LABEL[order.status]} → ${STATUS_LABEL[next]}${restock ? " (স্টক ফেরত)" : ""}`,
+          message: `${STATUS_LABEL[order.status]} → ${STATUS_LABEL[next]}${restock ? " (স্টক ফেরত)" : ""}${note ? ` — ${note}` : ""}`,
           userId: user.id,
         },
       });

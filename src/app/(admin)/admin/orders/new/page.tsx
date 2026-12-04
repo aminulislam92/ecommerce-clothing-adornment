@@ -4,11 +4,13 @@ import { requirePermission } from "@/lib/dal";
 import { getSite } from "@/lib/catalog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/admin/page-header";
-import { ManualOrderForm } from "@/components/admin/manual-order-form";
+import { ManualOrderForm, type OrderFormInitial } from "@/components/admin/manual-order-form";
+import { prisma } from "@/lib/prisma";
+import { searchVariantsByIds } from "@/lib/order-variants";
 
 export const metadata: Metadata = { title: "নতুন অর্ডার" };
 
-export default function NewOrderPage() {
+export default function NewOrderPage({ searchParams }: PageProps<"/admin/orders/new">) {
   return (
     <>
       <PageHeader
@@ -16,15 +18,21 @@ export default function NewOrderPage() {
         description="ফেসবুক, মেসেঞ্জার বা ফোনে আসা অর্ডার এখানে তুলুন — স্টক নিজে থেকে কমবে।"
       />
       <Suspense fallback={<Skeleton className="h-[700px] w-full" />}>
-        <Form />
+        <Form searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Form() {
+async function Form({
+  searchParams,
+}: {
+  searchParams: PageProps<"/admin/orders/new">["searchParams"];
+}) {
   await requirePermission("orders:update");
-  const site = await getSite();
+  const sp = await searchParams;
+  const from = typeof sp.from === "string" ? sp.from.slice(0, 40) : null;
+  const [site, prefill] = await Promise.all([getSite(), from ? draftPrefill(from) : null]);
   return (
     <ManualOrderForm
       rates={{
@@ -32,6 +40,29 @@ async function Form() {
         deliverySubDhaka: site.deliverySubDhaka,
         deliveryOutsideDhaka: site.deliveryOutsideDhaka,
       }}
+      prefill={prefill ?? undefined}
     />
   );
+}
+
+/** অসম্পূর্ণ চেকআউট থেকে ফর্ম পূরণ — স্টক ও দাম এখনকারটাই */
+async function draftPrefill(id: string): Promise<Partial<OrderFormInitial> | null> {
+  const d = await prisma.incompleteCheckout.findUnique({ where: { id } });
+  if (!d) return null;
+  const items = d.items as { variantId: string; quantity: number }[];
+  const variants = await searchVariantsByIds(items.map((i) => i.variantId));
+  return {
+    source: "PHONE",
+    phone: d.phone,
+    name: d.name ?? "",
+    district: d.district ?? "",
+    area: d.area ?? "",
+    address: d.address ?? "",
+    lines: items
+      .map((i) => {
+        const v = variants.find((x) => x.variantId === i.variantId);
+        return v ? { ...v, quantity: i.quantity, unitPrice: v.price } : null;
+      })
+      .filter((l): l is NonNullable<typeof l> => !!l),
+  };
 }

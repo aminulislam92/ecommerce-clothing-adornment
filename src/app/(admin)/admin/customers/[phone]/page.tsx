@@ -54,7 +54,9 @@ async function Customer({ params }: { params: PageProps<"/admin/customers/[phone
   if (orders.length === 0 && !block && !account) notFound();
 
   const delivered = orders.filter((o) => o.status === "DELIVERED");
-  const failed = orders.filter((o) => o.status === "CANCELLED" || o.status === "RETURNED").length;
+  const failed = orders.filter((o) =>
+    ["CANCELLED", "RETURN_PENDING", "RETURNED"].includes(o.status),
+  ).length;
   const spent = delivered.reduce((s, o) => s + Number(o.total), 0);
   const name = orders[0]?.customerName ?? account?.name ?? phone;
   const addr = (orders[0]?.shippingAddress ?? {}) as {

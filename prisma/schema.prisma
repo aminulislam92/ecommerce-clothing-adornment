@@ -27,6 +27,7 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+  RETURN_PENDING // কুরিয়ার ফেরত দিচ্ছে — পার্সেল এখনো হাতে আসেনি
   RETURNED
 }
 
@@ -399,4 +400,21 @@ model BlockedPhone {
   createdById String?
   createdBy   User?    @relation("BlockedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
+}
+
+// চেকআউটে ফোন নম্বর দিয়ে অর্ডার শেষ করেননি — মালিক ফোন করে অর্ডার নিতে পারেন
+model IncompleteCheckout {
+  id        String   @id @default(cuid())
+  sessionId String   @unique // কার্ট কুকি
+  phone     String
+  name      String?
+  district  String? // ইংরেজি নাম
+  area      String?
+  address   String?
+  items     Json // [{ variantId, title, variantInfo, quantity, price }]
+  subtotal  Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
 }

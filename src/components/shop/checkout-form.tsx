@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Banknote, Lock } from "lucide-react";
-import { placeOrder, previewCoupon } from "@/actions/checkout";
+import { placeOrder, previewCoupon, saveCheckoutDraft } from "@/actions/checkout";
 import { DISTRICTS, DIVISIONS, zoneFor } from "@/data/bd-districts";
-import { checkoutSchema } from "@/validations/checkout";
+import { checkoutSchema, normalizePhone } from "@/validations/checkout";
 import { computeTotals, deliveryChargeFor, ZONE_LABEL, type DeliveryRates } from "@/lib/pricing";
 import { formatBDT } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -54,6 +54,7 @@ export function CheckoutForm({
   const [formError, setFormError] = useState("");
   const [pending, startTransition] = useTransition();
   const [checkingCoupon, startCoupon] = useTransition();
+  const lastDraft = useRef("");
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
   const zone = district ? zoneFor(district, dhakaArea || undefined) : null;
@@ -124,6 +125,25 @@ export function CheckoutForm({
         const name = (e.target as unknown as { name?: string }).name;
         if (name && errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
       }}
+      onBlur={(e) => {
+        // সঠিক ফোন নম্বর থাকলে খসড়া রাখা — অর্ডার শেষ না হলে দোকান ফোন করে সাহায্য করতে পারে
+        const fd = new FormData(e.currentTarget);
+        const draft = {
+          phone: String(fd.get("phone") ?? ""),
+          name: String(fd.get("name") ?? ""),
+          district,
+          area: String(fd.get("area") ?? ""),
+          address: String(fd.get("address") ?? ""),
+        };
+        const key = JSON.stringify(draft);
+        if (
+          key === lastDraft.current ||
+          !/^(\+?88)?01[3-9]\d{8}$/.test(normalizePhone(draft.phone))
+        )
+          return;
+        lastDraft.current = key;
+        void saveCheckoutDraft(draft).catch(() => {});
+      }}
       noValidate
       className="grid gap-6 md:grid-cols-[1fr_20rem] md:items-start"
     >
@@ -158,7 +178,8 @@ export function CheckoutForm({
               aria-describedby={described("phone") ?? "phone-hint"}
             />
             <p id="phone-hint" className="text-muted-foreground text-xs">
-              এই নম্বরে ফোন করে অর্ডার কনফার্ম করা হবে
+              এই নম্বরে ফোন করে অর্ডার কনফার্ম করা হবে। অর্ডার শেষ করতে সমস্যা হলে সাহায্যের জন্যও ফোন করা
+              হতে পারে।
             </p>
             <FieldError id="phone-error" errors={errors.phone} />
           </div>

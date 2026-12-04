@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   Tag,
   Tags,
+  Undo2,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 const ICONS = {
   "/admin": LayoutDashboard,
   "/admin/orders": ShoppingBag,
+  "/admin/returns": Undo2,
   "/admin/products": Boxes,
   "/admin/categories": FolderTree,
   "/admin/brands": Tags,

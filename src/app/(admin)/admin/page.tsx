@@ -24,7 +24,9 @@ const DAY = 24 * 3600 * 1000;
 const BD = 6 * 3600 * 1000; // বাংলাদেশ UTC+6
 /** বাংলাদেশ সময়ে আজকের শুরু (রাত ১২টা) */
 const dhakaDayStart = (t: number) => new Date(Math.floor((t + BD) / DAY) * DAY - BD);
-const counted: Prisma.OrderWhereInput = { status: { notIn: ["CANCELLED", "RETURNED"] } };
+const counted: Prisma.OrderWhereInput = {
+  status: { notIn: ["CANCELLED", "RETURN_PENDING", "RETURNED"] },
+};
 
 const dayFmt = new Intl.DateTimeFormat("bn-BD", { weekday: "short", timeZone: "Asia/Dhaka" });
 const timeFmt = new Intl.DateTimeFormat("bn-BD", {
@@ -179,8 +181,8 @@ async function Dashboard() {
         >
           <AlertTriangle className="size-5 shrink-0" />
           <span className="flex-1">
-            <span className="font-semibold">{String(pending)}টি নতুন অর্ডার</span> কনফার্মের
-            অপেক্ষায় — ফোন করে কনফার্ম করুন
+            <span className="font-semibold">{String(pending)}টি নতুন অর্ডার</span> কনফার্মের অপেক্ষায় —
+            ফোন করে কনফার্ম করুন
           </span>
           <ArrowRight className="size-4" />
         </Link>
