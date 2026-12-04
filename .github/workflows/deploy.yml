@@ -55,8 +55,9 @@ jobs:
       - name: Upload to server (rsync over SSH)
         uses: burnett01/rsync-deployments@7.0.1
         with:
-          # uploads/ = অ্যাডমিন থেকে আপলোড করা ছবি — কখনো মুছবে না
-          switches: -avz --delete --exclude=".env" --exclude="tmp/" --exclude="uploads/" --exclude="stderr.log"
+          # /uploads/ = অ্যাডমিন থেকে আপলোড করা ছবি — কখনো মুছবে না।
+          # শুরুর "/" জরুরি: না থাকলে .next/server/app/uploads/ (ছবি দেখানোর রুট) বাদ পড়ে যায়
+          switches: -avz --delete --exclude="/.env" --exclude="/tmp/" --exclude="/uploads/" --exclude="/stderr.log"
           path: .next/standalone/
           remote_path: ${{ secrets.APP_PATH }}
           remote_host: ${{ secrets.SSH_HOST }}

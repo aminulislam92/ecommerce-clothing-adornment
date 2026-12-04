@@ -117,6 +117,7 @@ seed বারবার চালালেও ক্ষতি নেই — আ�
 | লক্ষণ | কারণ ও সমাধান |
 | --- | --- |
 | "This page couldn't load" + লগে `P1010 User was denied access` | ডাটাবেস ইউজারকে ডাটাবেসে যুক্ত করা হয়নি (PostgreSQL Databases → Add User to Database) বা `DATABASE_URL`-এ নাম ভুল |
+| ছবি দেখায় না, `/uploads/...` 500, লগে `Cannot find module .../app/uploads/[...path]/route.js` | rsync-এর `--exclude` পাথ শুরুতে `/` ছাড়া দিলে যেকোনো গভীরতার `uploads` ফোল্ডার বাদ পড়ে — `--exclude="/uploads/"` লিখুন |
 | 503 / "Incomplete response" | অ্যাপ চালু হয়নি — cPanel-এ **Restart**; `~/demo-app/stderr.log` দেখুন |
 | `Cannot find module 'next'` | rsync অসম্পূর্ণ — `.next/standalone/node_modules` আছে কিনা দেখুন, আবার ডেপ্লয় |
 | CSS/ছবি লোড হয় না | `.next/static` ও `public` কপি হয়নি — deploy.yml-এর "Package" ধাপ দেখুন |
