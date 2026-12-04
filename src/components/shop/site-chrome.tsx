@@ -132,6 +132,14 @@ export async function SiteFooter() {
               </a>
             </p>
           ) : null}
+          <p className="mt-3 text-sm">
+            <Link
+              href="/track-order"
+              className="text-brand font-medium underline-offset-4 hover:underline"
+            >
+              অর্ডার ট্র্যাক করুন
+            </Link>
+          </p>
         </div>
         <div>
           <p className="font-medium">ক্যাটাগরি</p>

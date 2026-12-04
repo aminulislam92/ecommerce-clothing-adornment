@@ -1,4 +1,13 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+
+// টাইটেলে দোকানের নাম রিকোয়েস্টের সময় আসে — এই মার্কার Next.js-কে জানায় যে পেজটির
+// কিছু অংশ ইচ্ছা করেই রানটাইমে (বাকি পেজ আগে থেকেই তৈরি থাকে)
+async function RuntimeMarker() {
+  await connection();
+  return null;
+}
 
 export default function NotFound() {
   return (
@@ -13,6 +22,9 @@ export default function NotFound() {
           সব পণ্য দেখুন
         </Link>
       </div>
+      <Suspense fallback={null}>
+        <RuntimeMarker />
+      </Suspense>
     </div>
   );
 }

@@ -15,10 +15,10 @@
 | `/cart` | কার্ট | 🌐 | ৩ | ✅ |
 | `/checkout` | চেকআউট (গেস্টও পারবে) | 🌐 | ৩ | ✅ |
 | `/order/success/[orderNumber]` | অর্ডার সম্পন্ন | 🌐 | ৩ | ✅ |
-| `/track-order` | অর্ডার ট্র্যাক (অর্ডার নম্বর + ফোন) | 🌐 | ৩ | ⏳ |
+| `/track-order` | অর্ডার ট্র্যাক (অর্ডার নম্বর + ফোন) | 🌐 | ৩ | ✅ |
 | `/account` | প্রোফাইল | 👤 | ১ | ✅ |
-| `/account/orders` | অর্ডার হিস্টোরি | 👤 | ৩ | ⏳ |
-| `/account/orders/[orderNumber]` | অর্ডারের বিস্তারিত | 👤 | ৩ | ⏳ |
+| `/account/orders` | অর্ডার হিস্টোরি | 👤 | ৩ | ✅ (`/account`-এর ভেতরে) |
+| `/account/orders/[orderNumber]` | অর্ডারের বিস্তারিত | 👤 | ৩ | ✅ |
 | `/account/addresses` | ঠিকানা বই | 👤 | ৩ | ⏳ |
 | `/account/wishlist` | উইশলিস্ট | 👤 | ৩ | ⏳ |
 | `/page/[slug]` | About, Privacy, Return Policy, Terms | 🌐 | ৪ | ⏳ |
