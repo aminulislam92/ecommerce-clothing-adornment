@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   Boxes,
   ExternalLink,
   FileText,
@@ -15,6 +16,7 @@ import {
   Tag,
   Tags,
   Undo2,
+  UserCog,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,6 +31,8 @@ const ICONS = {
   "/admin/brands": Tags,
   "/admin/customers": Users,
   "/admin/coupons": Tag,
+  "/admin/reports": BarChart3,
+  "/admin/staff": UserCog,
   "/admin/pages": FileText,
   "/admin/settings": Settings,
 } as const;

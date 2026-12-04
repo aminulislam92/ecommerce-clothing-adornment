@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { notifyCustomerConfirmed } from "@/lib/notify";
 import { updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/dal";
@@ -177,5 +178,16 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
     return { ok: false, error: "অর্ডার সেভ করা যায়নি — আবার চেষ্টা করুন" };
   }
   updateTag("catalog");
+  if (data.confirm) {
+    const o = await prisma.order.findUnique({ where: { id }, select: { orderNumber: true } });
+    if (o)
+      await notifyCustomerConfirmed({
+        id,
+        orderNumber: o.orderNumber,
+        customerPhone: data.phone,
+        total,
+        due: Math.max(0, total - data.advancePaid),
+      });
+  }
   redirect(`/admin/orders/${id}?created=1`);
 }

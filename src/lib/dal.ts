@@ -23,7 +23,11 @@ export async function getCurrentUser() {
 /** লগইন বাধ্যতামূলক */
 export async function requireUser(callbackUrl = "/account") {
   const user = await getCurrentUser();
-  if (!user) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  if (!user) {
+    // কুকি আছে কিন্তু অ্যাকাউন্ট বন্ধ/মোছা — expired=1 দিলে proxy পুরনো কুকি মুছে দেয়, নইলে লুপ হতো
+    const stale = !!(await auth())?.user;
+    redirect(`/login?${stale ? "expired=1&" : ""}callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  }
   return user;
 }
 

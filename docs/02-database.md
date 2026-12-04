@@ -113,7 +113,7 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 | `ProductVariant.costPrice Decimal?` | লাভ হিসাব | RP-05 |
 | `model FraudCheckCache { phone, courier, total, delivered, returned, checkedAt }` | কুরিয়ার API-তে বারবার কল না করা | OP-10 |
 | `OrderStatus`-এ `PACKING`, `PRE_COURIER`, `PARTIAL`, `EXCHANGE`; `Order.isIncomplete` বা আলাদা `IncompleteCheckout` মডেল | স্ট্যাটাস ট্যাব, অ্যাবান্ডনড চেকআউট | OP-13, OP-16 |
-| `Order.paidAmount`, `Order.dueAmount` + `Payment`-এ ম্যানুয়াল/অগ্রিম পেমেন্ট (bKash/Nagad নম্বর, ট্রানজ্যাকশন ID) | আংশিক/অগ্রিম পেমেন্ট | OP-15 |
+| ~~`Order.paidAmount`, `Order.dueAmount`~~ → `advancePaid` + `Payment`-এ হাতে যোগ ✅ (`payments_manual`) | আংশিক/অগ্রিম পেমেন্ট | OP-15 |
 | `model Complaint { orderId?, customerId, subject, status, assignedToId }` | কমপ্লেইন | OP-21 |
 | ফেজ ৭: `Channel`, `Conversation`, `Message` মডেল | ওমনিচ্যানেল ইনবক্স | AI-01 |
 | ফেজ ৬/৮: `Account` (ক্যাশ/ব্যাংক/MFS), `Transaction`, `Expense`, `ExpenseCategory` | হিসাব ও P&L | BM-01–BM-04 |
@@ -166,3 +166,15 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 
 - `OrderStatus`-এ `RETURN_PENDING` (কুরিয়ার ফেরত দিচ্ছে, পার্সেল এখনো হাতে আসেনি) — `RETURNED` হয় রিসিভের পর
 - নতুন `IncompleteCheckout` (কার্ট কুকি ধরে একটি; ফোন, নাম, ঠিকানা, পণ্যের স্ন্যাপশট) — অর্ডার হলে মুছে যায়
+
+### ফেজ ৪-এর migration — `20261204163829_integrations`
+
+- `Order`-এ `courierConsignmentId`, `courierStatus`, `courierUpdatedAt` — কুরিয়ারের নিজের আইডি ও শেষ অবস্থা
+- নতুন `CourierEvent` (প্রতিটি কুরিয়ার আপডেট — অর্ডার পেজের টাইমলাইন), `SmsLog` (পাঠানো সব SMS, প্রোভাইডার না থাকলে `LOGGED`), `FraudCheck` (ফোন নম্বরের কুরিয়ার স্কোর, ২৪ ঘণ্টা ক্যাশ), `PasswordResetOtp` (কোডের হ্যাশ, মেয়াদ, ভুলের সংখ্যা)
+- কুরিয়ার/SMS-এর চাবি `Setting` টেবিলে `integrations` কী-তে; secret গুলো `AUTH_SECRET` থেকে বানানো চাবিতে AES-256-GCM এনক্রিপ্ট (`src/lib/secrets.ts`) — `AUTH_SECRET` বদলালে চাবি আবার বসাতে হবে
+
+### ফেজ ৪-এর migration — `20261204165841_payments_manual`
+
+- `PaymentMethod`-এ `NAGAD`, `ROCKET`, `CASH`, `BANK_TRANSFER`
+- `Payment`-এ `note`, `createdById` (হাতে যোগ করলে কে করেছেন) ও `orderId` ইনডেক্স; TrxID না থাকলে `tranId` = `manual-<uuid>`
+- পেমেন্ট যোগ করলে `Order.advancePaid` বাড়ে — আলাদা `paidAmount`/`dueAmount` কলাম লাগেনি (বাকি = `total − advancePaid`)

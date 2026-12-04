@@ -54,6 +54,10 @@ enum PaymentMethod {
   COD
   SSLCOMMERZ
   BKASH
+  NAGAD
+  ROCKET
+  CASH
+  BANK_TRANSFER
 }
 
 enum PaymentStatus {
@@ -302,10 +306,13 @@ model Order {
   discount       Decimal @default(0) @db.Decimal(10, 2)
   total          Decimal @db.Decimal(10, 2)
 
-  couponId          String?
-  coupon            Coupon? @relation(fields: [couponId], references: [id])
-  courierName       String?
-  courierTrackingId String?
+  couponId             String?
+  coupon               Coupon?   @relation(fields: [couponId], references: [id])
+  courierName          String? // steadfast | pathao
+  courierTrackingId    String? // কাস্টমারকে দেওয়ার ট্র্যাকিং কোড
+  courierConsignmentId String?
+  courierStatus        String? // কুরিয়ারের নিজের অবস্থা (যেমন in_review, delivered)
+  courierUpdatedAt     DateTime?
 
   // ফেসবুক/ফোনের অর্ডারে অনেকে ডেলিভারি চার্জ বা পুরো টাকা আগে বিকাশে পাঠান
   advancePaid Decimal @default(0) @db.Decimal(10, 2)
@@ -313,9 +320,10 @@ model Order {
   createdById String?
   createdBy   User?   @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
-  items    OrderItem[]
-  payments Payment[]
-  activity OrderActivity[]
+  items         OrderItem[]
+  payments      Payment[]
+  activity      OrderActivity[]
+  courierEvents CourierEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -347,7 +355,11 @@ model Payment {
   amount      Decimal       @db.Decimal(10, 2)
   status      PaymentStatus @default(UNPAID)
   rawResponse Json?
+  note        String? // হাতে যোগ করা পেমেন্টের নোট
+  createdById String? // হাতে যোগ করলে কে করেছেন
   createdAt   DateTime      @default(now())
+
+  @@index([orderId])
 }
 
 model Coupon {
@@ -417,4 +429,53 @@ model IncompleteCheckout {
   updatedAt DateTime @updatedAt
 
   @@index([updatedAt])
+}
+
+// কুরিয়ারের অবস্থার টাইমলাইন — বুকিং, webhook আর হাতে রিফ্রেশ থেকে
+model CourierEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider  String
+  status    String
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// পাঠানো সব SMS — খরচ ও সমস্যা দেখার জন্য
+model SmsLog {
+  id        String   @id @default(cuid())
+  to        String
+  message   String
+  provider  String
+  status    String // SENT | FAILED | LOGGED (প্রোভাইডার নেই, শুধু লগ)
+  response  String?
+  purpose   String? // ORDER_NEW_OWNER | ORDER_CONFIRMED | ORDER_SHIPPED | OTP ...
+  orderId   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// কুরিয়ার নেটওয়ার্কের ফ্রড স্কোর — কোটা বাঁচাতে কয়েক দিন রাখা হয়
+model FraudCheck {
+  phone     String   @id
+  provider  String
+  data      Json
+  checkedAt DateTime @default(now())
+}
+
+// পাসওয়ার্ড ভুলে গেলে SMS-এ কোড
+model PasswordResetOtp {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }

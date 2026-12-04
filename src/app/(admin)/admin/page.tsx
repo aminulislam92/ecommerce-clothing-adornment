@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
+import { can } from "@/lib/permissions";
 import { formatBDT } from "@/lib/format";
 import { STATUS_LABEL, STATUS_STYLE } from "@/lib/order-status";
 import { cn } from "@/lib/utils";
@@ -79,16 +80,17 @@ function dateRanges() {
   return {
     today,
     week: new Date(today.getTime() - 6 * DAY),
+    prevWeek: new Date(today.getTime() - 13 * DAY),
     month: new Date(Date.UTC(dhakaNow.getUTCFullYear(), dhakaNow.getUTCMonth(), 1) - BD),
     last30: new Date(now - 30 * DAY),
   };
 }
 
 async function Dashboard() {
-  await requirePermission("dashboard:view");
-  const { today, week, month, last30 } = dateRanges();
+  const user = await requirePermission("dashboard:view");
+  const { today, week, prevWeek, month, last30 } = dateRanges();
 
-  const [todayAgg, monthAgg, pending, onHold, shipped, weekOrders, lowStock, top, recent] =
+  const [todayAgg, monthAgg, pending, onHold, shipped, weekOrders, lowStock, top, recent, prevAgg] =
     await Promise.all([
       prisma.order.aggregate({
         where: { ...counted, createdAt: { gte: today } },
@@ -141,6 +143,11 @@ async function Dashboard() {
           createdAt: true,
         },
       }),
+      prisma.order.aggregate({
+        where: { ...counted, createdAt: { gte: prevWeek, lt: week } },
+        _count: true,
+        _sum: { total: true },
+      }),
     ]);
 
   const codDue = shipped.reduce((s, o) => s + Number(o.total) - Number(o.advancePaid), 0);
@@ -153,6 +160,10 @@ async function Dashboard() {
     return { start, count: list.length, total: list.reduce((s, o) => s + Number(o.total), 0) };
   });
   const maxDay = Math.max(1, ...days.map((d) => d.total));
+  // আগের ৭ দিনের সাথে তুলনা
+  const weekTotal = days.reduce((s, d) => s + d.total, 0);
+  const prevTotal = Number(prevAgg._sum.total ?? 0);
+  const change = prevTotal > 0 ? Math.round(((weekTotal - prevTotal) / prevTotal) * 100) : null;
 
   return (
     <div className="grid gap-5">
@@ -216,7 +227,25 @@ async function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="bg-background rounded-xl border p-4">
-          <h2 className="font-semibold">গত ৭ দিনের বিক্রি</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">গত ৭ দিনের বিক্রি</h2>
+            <p className="text-sm" data-testid="week-compare">
+              <span className="font-semibold tabular-nums">{formatBDT(weekTotal)}</span>
+              {change !== null ? (
+                <span
+                  className={cn(
+                    "ml-2 rounded-full px-2 py-0.5 text-xs font-medium",
+                    change >= 0 ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800",
+                  )}
+                  title={`আগের ৭ দিনে ${formatBDT(prevTotal)} (${String(prevAgg._count)}টি অর্ডার)`}
+                >
+                  {change >= 0 ? "▲" : "▼"} {String(Math.abs(change))}% আগের সপ্তাহের চেয়ে
+                </span>
+              ) : (
+                <span className="text-muted-foreground ml-2 text-xs">আগের সপ্তাহে বিক্রি নেই</span>
+              )}
+            </p>
+          </div>
           <ul className="mt-3 grid gap-2">
             {days.map((d) => (
               <li
@@ -273,7 +302,17 @@ async function Dashboard() {
         </section>
 
         <section className="bg-background rounded-xl border p-4">
-          <h2 className="font-semibold">বেশি বিক্রি (৩০ দিন)</h2>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-semibold">বেশি বিক্রি (৩০ দিন)</h2>
+            {can(user.role, "reports:view") ? (
+              <Link
+                href="/admin/reports?tab=products"
+                className="text-primary text-sm hover:underline"
+              >
+                পুরো রিপোর্ট
+              </Link>
+            ) : null}
+          </div>
           {top.length === 0 ? (
             <p className="text-muted-foreground mt-3 text-sm">এখনো বিক্রি হয়নি।</p>
           ) : (

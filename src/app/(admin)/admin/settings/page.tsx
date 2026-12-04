@@ -5,6 +5,7 @@ import { getSite } from "@/lib/catalog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/admin/page-header";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { SettingsTabs } from "@/components/admin/settings-tabs";
 
 export const metadata: Metadata = { title: "সেটিংস" };
 
@@ -15,6 +16,7 @@ export default function SettingsPage() {
         title="সেটিংস"
         description="দোকানের নাম, লোগো, রং, যোগাযোগ আর ডেলিভারি চার্জ — কোড ছাড়াই বদলান।"
       />
+      <SettingsTabs active="shop" />
       <Suspense fallback={<Skeleton className="h-[700px] max-w-2xl" />}>
         <Settings />
       </Suspense>

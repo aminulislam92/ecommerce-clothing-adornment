@@ -14,6 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/admin/page-header";
 import { SearchForm } from "@/components/admin/search-form";
 import { Pager } from "@/components/admin/pager";
+import { OrderBulkProvider, OrderCheckbox } from "@/components/admin/order-bulk";
+import { can } from "@/lib/permissions";
+import { getIntegrations, isPathaoReady, isSteadfastReady } from "@/lib/integrations";
+import { COURIER_LABEL, courierStatusLabel } from "@/lib/courier/types";
 
 export const metadata: Metadata = { title: "অর্ডার" };
 
@@ -40,7 +44,8 @@ async function Orders({
 }: {
   searchParams: PageProps<"/admin/orders">["searchParams"];
 }) {
-  await requirePermission("orders:view");
+  const user = await requirePermission("orders:view");
+  const canUpdate = can(user.role, "orders:update");
   const sp = await searchParams;
   const q = getParam(sp, "q");
   const statusParam = getParam(sp, "status");
@@ -60,7 +65,7 @@ async function Orders({
     : {};
   const where: Prisma.OrderWhereInput = { ...search, ...(status ? { status } : {}) };
 
-  const [total, orders, counts, incomplete] = await Promise.all([
+  const [total, orders, counts, incomplete, integ] = await Promise.all([
     prisma.order.count({ where }),
     prisma.order.findMany({
       where,
@@ -70,6 +75,7 @@ async function Orders({
     }),
     prisma.order.groupBy({ by: ["status"], where: search, _count: { _all: true } }),
     prisma.incompleteCheckout.count({ where: { updatedAt: { lt: fiveMinutesAgo() } } }),
+    getIntegrations(),
   ]);
   const countOf = (s: OrderStatus) => counts.find((c) => c.status === s)?._count._all ?? 0;
   const all = counts.reduce((n, c) => n + c._count._all, 0);
@@ -155,52 +161,71 @@ async function Orders({
             : "এখনো কোনো অর্ডার আসেনি। ওয়েবসাইট থেকে অর্ডার এলে এখানে দেখাবে।"}
         </p>
       ) : (
-        <ul className="grid gap-2">
-          {orders.map((o) => {
-            const addr = o.shippingAddress as { district?: string; area?: string };
-            return (
-              <li
-                key={o.id}
-                className="bg-background hover:border-foreground/30 relative flex items-start gap-3 rounded-xl border p-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/admin/orders/${o.id}`}
-                      className="font-semibold after:absolute after:inset-0"
-                    >
-                      {o.customerName}
-                    </Link>
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-xs font-medium",
-                        STATUS_STYLE[o.status],
-                      )}
-                    >
-                      {STATUS_LABEL[o.status]}
-                    </span>
+        <OrderBulkProvider
+          allIds={orders.map((o) => o.id)}
+          canUpdate={canUpdate}
+          courier={{
+            id: integ.defaultCourier,
+            label: COURIER_LABEL[integ.defaultCourier],
+            ready:
+              integ.defaultCourier === "steadfast" ? isSteadfastReady(integ) : isPathaoReady(integ),
+          }}
+        >
+          <ul className="grid gap-2">
+            {orders.map((o) => {
+              const addr = o.shippingAddress as { district?: string; area?: string };
+              return (
+                <li
+                  key={o.id}
+                  className="bg-background hover:border-foreground/30 relative flex items-start gap-3 rounded-xl border p-3"
+                >
+                  {canUpdate ? <OrderCheckbox id={o.id} label={o.orderNumber} /> : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/admin/orders/${o.id}`}
+                        className="font-semibold after:absolute after:inset-0"
+                      >
+                        {o.customerName}
+                      </Link>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-xs font-medium",
+                          STATUS_STYLE[o.status],
+                        )}
+                      >
+                        {STATUS_LABEL[o.status]}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground mt-0.5 text-sm">
+                      {o.customerPhone} · {[addr.area, addr.district].filter(Boolean).join(", ")}
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      {o.orderNumber} · {o._count.items}টি পণ্য · {dateFmt.format(o.createdAt)}
+                    </p>
+                    {o.courierName ? (
+                      <p className="mt-0.5 text-xs text-violet-800">
+                        {COURIER_LABEL[o.courierName as "steadfast" | "pathao"] ?? o.courierName}
+                        {o.courierTrackingId ? ` · ${o.courierTrackingId}` : ""} ·{" "}
+                        {courierStatusLabel(o.courierStatus)}
+                      </p>
+                    ) : null}
                   </div>
-                  <p className="text-muted-foreground mt-0.5 text-sm">
-                    {o.customerPhone} · {[addr.area, addr.district].filter(Boolean).join(", ")}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    {o.orderNumber} · {o._count.items}টি পণ্য · {dateFmt.format(o.createdAt)}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <span className="font-semibold">{formatBDT(o.total)}</span>
-                  <a
-                    href={`tel:${o.customerPhone}`}
-                    aria-label={`${o.customerName}-কে ফোন করুন`}
-                    className="relative z-10 grid size-9 place-items-center rounded-full border"
-                  >
-                    <Phone className="size-4" />
-                  </a>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  <div className="flex flex-col items-end gap-2">
+                    <span className="font-semibold">{formatBDT(o.total)}</span>
+                    <a
+                      href={`tel:${o.customerPhone}`}
+                      aria-label={`${o.customerName}-কে ফোন করুন`}
+                      className="relative z-10 grid size-9 place-items-center rounded-full border"
+                    >
+                      <Phone className="size-4" />
+                    </a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </OrderBulkProvider>
       )}
       <Pager
         page={page}

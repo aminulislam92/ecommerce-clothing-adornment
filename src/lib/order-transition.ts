@@ -1,0 +1,85 @@
+import { updateTag } from "next/cache";
+import type { OrderStatus } from "@/generated/prisma/enums";
+import { prisma } from "@/lib/prisma";
+import { NEXT_STATUS, RESTOCK_STATUSES, STATUS_LABEL } from "@/lib/order-status";
+import { returnStock } from "@/lib/order-stock";
+import { notifyCustomerConfirmed, notifyCustomerShipped } from "@/lib/notify";
+
+export type TransitionResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * অর্ডারের অবস্থা বদল — অ্যাডমিন বোতাম, কুরিয়ার বুকিং ও কুরিয়ারের webhook সবাই এটাই ডাকে।
+ * নিয়মের বাইরে বদল হয় না; বাতিল/ফেরতে স্টক ফেরত; কনফার্ম/কুরিয়ারে কাস্টমারকে SMS।
+ */
+export async function transitionOrder(opts: {
+  orderId: string;
+  next: OrderStatus;
+  userId: string | null;
+  note?: string | null;
+  restock?: boolean; // না দিলে নিয়ম অনুযায়ী
+  silent?: boolean; // SMS পাঠাবে না
+}): Promise<TransitionResult> {
+  const order = await prisma.order.findUnique({
+    where: { id: opts.orderId },
+    include: { items: { select: { variantId: true, quantity: true } } },
+  });
+  if (!order) return { ok: false, error: "অর্ডার পাওয়া যায়নি" };
+  if (!NEXT_STATUS[order.status].includes(opts.next))
+    return {
+      ok: false,
+      error: `"${STATUS_LABEL[order.status]}" থেকে "${STATUS_LABEL[opts.next]}" করা যায় না`,
+    };
+
+  const restock = opts.restock ?? RESTOCK_STATUSES.includes(opts.next);
+  try {
+    await prisma.$transaction(async (tx) => {
+      // শর্তসহ আপডেট — দুই জায়গা থেকে একসাথে বদলালেও স্টক দুবার ফেরত যাবে না
+      const changed = await tx.order.updateMany({
+        where: { id: order.id, status: order.status },
+        data: {
+          status: opts.next,
+          ...(opts.next === "DELIVERED" && order.paymentMethod === "COD"
+            ? { paymentStatus: "PAID" }
+            : {}),
+        },
+      });
+      if (changed.count === 0) throw new Error("STALE");
+      if (restock) await returnStock(tx, order.items);
+      await tx.orderActivity.create({
+        data: {
+          orderId: order.id,
+          kind: "STATUS_CHANGED",
+          message: `${STATUS_LABEL[order.status]} → ${STATUS_LABEL[opts.next]}${restock ? " (স্টক ফেরত)" : ""}${opts.note ? ` — ${opts.note}` : ""}`,
+          userId: opts.userId,
+        },
+      });
+    });
+  } catch (e) {
+    if (e instanceof Error && e.message === "STALE")
+      return { ok: false, error: "অর্ডারটি এর মধ্যে বদলে গেছে — পেজ রিফ্রেশ করুন" };
+    throw e;
+  }
+  if (restock) updateTag("catalog");
+
+  if (!opts.silent) {
+    const due = Math.max(0, Number(order.total) - Number(order.advancePaid));
+    if (opts.next === "CONFIRMED")
+      await notifyCustomerConfirmed({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        customerPhone: order.customerPhone,
+        total: Number(order.total),
+        due,
+      });
+    if (opts.next === "SHIPPED")
+      await notifyCustomerShipped({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        customerPhone: order.customerPhone,
+        due,
+        courier: order.courierName ?? "",
+        trackingCode: order.courierTrackingId,
+      });
+  }
+  return { ok: true };
+}

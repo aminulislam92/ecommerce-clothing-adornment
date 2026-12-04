@@ -39,6 +39,13 @@ export function LoginForm() {
         required
       />
 
+      <Link
+        href="/forgot-password"
+        className="text-muted-foreground -mt-2 justify-self-end text-sm underline-offset-4 hover:underline"
+      >
+        পাসওয়ার্ড ভুলে গেছেন?
+      </Link>
+
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? "লগইন হচ্ছে..." : "লগইন"}
       </Button>
