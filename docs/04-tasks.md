@@ -27,7 +27,7 @@
 - [x] T0.6 GitHub Actions: `ci.yml`, `deploy.yml`
 - [x] T0.7 Docker Compose (লোকাল PostgreSQL, পোর্ট 5433)
 - [x] T0.8 প্রজেক্ট ডক: CLAUDE.md, PRD, ডাটাবেস, রুট, টাস্ক, ডেপ্লয়, পেমেন্ট (SSLCommerz, SPG)
-- [ ] T0.9 GitHub রিপো তৈরি, `main` ও `develop` push, branch protection
+- [x] T0.9 GitHub রিপো (aminulislam92/ecommerce-clothing-adornment, প্রাইভেট), `main` ও `develop` push — branch protection বাকি
 - [ ] T0.10 Figma ডিজাইন চূড়ান্ত: হোম, পণ্য তালিকা, পণ্য পেজ, কার্ট, চেকআউট, অ্যাডমিন (মোবাইল + ডেস্কটপ)
 - [ ] T0.11 ব্র্যান্ড টোকেন: রং, ফন্ট, radius → `globals.css`
 
@@ -127,7 +127,7 @@
 - [ ] T5.4 SEO: metadata, sitemap, robots, Open Graph, পণ্যের JSON-LD
 - [ ] T5.5 পারফরম্যান্স: Lighthouse মোবাইল ≥ ৮০
 - [ ] T5.6 ডেমো মোড (`DEMO_MODE`): সেটিংস/পাসওয়ার্ড বদল বন্ধ, ডেমো ব্যানার, `noindex`, রাতে DB রিসেট
-- [ ] T5.7 cPanel-এ demo.aminsdev.com ডেপ্লয় (`docs/deploy.md`)
+- [x] T5.7 cPanel-এ demo.aminsdev.com ডেপ্লয় (`docs/deploy.md`) — Node 24, PostgreSQL, SSL, develop → অটো ডিপ্লয়, Actions থেকে seed
 - [ ] T5.8 ইউজার ম্যানুয়াল (বাংলা, স্ক্রিনশটসহ) — docs.aminsdev.com + PDF
 - [ ] T5.9 সেলস প্রেজেন্টেশন (PowerPoint)
 - [ ] T5.10 ট্রেনিং প্রেজেন্টেশন (PowerPoint)
