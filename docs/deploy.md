@@ -91,13 +91,18 @@ git push origin develop        # → demo.aminsdev.com
 প্রোডাকশন: `develop` → `main` Pull Request → merge → অনুমোদন → ডেপ্লয়।
 হাতে চালাতে: GitHub → **Actions → Deploy to cPanel → Run workflow**।
 
-প্রথম ডেপ্লয়ের পর একবার seed (শুধু ডেমোতে):
+প্রথম ডেপ্লয়ের পর একবার seed (শুধু ডেমোতে) — দুই উপায়:
+
+1. GitHub → **Actions → Deploy to cPanel → Run workflow** → ব্রাঞ্চ `develop`, **seed** টিক দিন → Run। (`main`-এ seed কখনো চলবে না)
+2. অথবা SSH দিয়ে হাতে (ডিপ্লয়ের সাথে `seed.mjs` বান্ডেল হয়ে যায়):
 
 ```bash
 ssh -p 21098 <user>@<host>
 cd ~/demo-app && source ~/nodevenv/demo-app/24/bin/activate
-npx -y tsx prisma/seed.ts
+DATABASE_URL="postgresql://..." UPLOAD_DIR="$HOME/demo-app/uploads" node seed.mjs
 ```
+
+seed বারবার চালালেও ক্ষতি নেই — আগে থাকা জিনিস দ্বিতীয়বার বানায় না।
 
 ## ৪. যাচাই চেকলিস্ট
 
@@ -111,6 +116,7 @@ npx -y tsx prisma/seed.ts
 
 | লক্ষণ | কারণ ও সমাধান |
 | --- | --- |
+| "This page couldn't load" + লগে `P1010 User was denied access` | ডাটাবেস ইউজারকে ডাটাবেসে যুক্ত করা হয়নি (PostgreSQL Databases → Add User to Database) বা `DATABASE_URL`-এ নাম ভুল |
 | 503 / "Incomplete response" | অ্যাপ চালু হয়নি — cPanel-এ **Restart**; `~/demo-app/stderr.log` দেখুন |
 | `Cannot find module 'next'` | rsync অসম্পূর্ণ — `.next/standalone/node_modules` আছে কিনা দেখুন, আবার ডেপ্লয় |
 | CSS/ছবি লোড হয় না | `.next/static` ও `public` কপি হয়নি — deploy.yml-এর "Package" ধাপ দেখুন |

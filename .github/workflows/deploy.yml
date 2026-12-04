@@ -8,6 +8,11 @@ on:
   push:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "ডেমো ডাটা (পণ্য, ছবি, ডেমো ইউজার, কুপন) বসাবে — শুধু ডেমো সার্ভারে"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-${{ github.ref_name }}
@@ -18,9 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'main' && 'production' || 'demo' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -42,6 +47,10 @@ jobs:
           cp -r .next/static .next/standalone/.next/
           # সার্ভারে migration চালানোর জন্য prisma ফাইলগুলো সাথে নেওয়া
           cp -r prisma prisma7.config.ts .next/standalone/
+          # seed-কে এক ফাইলে বান্ডেল — সার্ভারে tsx/সোর্স কোড লাগবে না (sharp standalone-এই আছে)
+          npx esbuild prisma/seed.ts --bundle --platform=node --format=esm --target=node22 \
+            --outfile=.next/standalone/seed.mjs --external:sharp --external:pg-native \
+            "--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);"
 
       - name: Upload to server (rsync over SSH)
         uses: burnett01/rsync-deployments@7.0.1
@@ -70,5 +79,9 @@ jobs:
             # cPanel Node.js App-এর virtualenv: ~/nodevenv/<Application root>/<Node version>
             source "$HOME/nodevenv/${APP#$HOME/}/24/bin/activate"
             DATABASE_URL="${{ secrets.DATABASE_URL }}" npx -y prisma@7.10.1 migrate deploy
-            mkdir -p tmp uploads && touch tmp/restart.txt
+            mkdir -p tmp uploads
+            if [ "${{ inputs.seed }}" = "true" ] && [ "${{ github.ref_name }}" != "main" ]; then
+              DATABASE_URL="${{ secrets.DATABASE_URL }}" UPLOAD_DIR="$APP/uploads" node seed.mjs
+            fi
+            touch tmp/restart.txt
             echo "✅ Deployed ${{ github.sha }}"
