@@ -21,7 +21,7 @@
 | `/account/orders/[orderNumber]` | অর্ডারের বিস্তারিত | 👤 | ৩ | ✅ |
 | `/account/addresses` | ঠিকানা বই | 👤 | ৩ | ⏳ |
 | `/account/wishlist` | উইশলিস্ট | 👤 | ৩ | ⏳ |
-| `/page/[slug]` | About, Privacy, Return Policy, Terms | 🌐 | ৪ | ⏳ |
+| `/page/[slug]` | About, Privacy, Return Policy, Terms | 🌐 | ৪ | ✅ |
 
 ## অথেনটিকেশন — `src/app/(auth)/`
 
@@ -45,6 +45,9 @@
 | `/admin/orders` | অর্ডার তালিকা (`?status=&q=`) | `orders:view` | ৩ | ✅ |
 | `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৩ | ✅ |
 | `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ✅ |
+| `/admin/orders/[id]/edit` | অর্ডার এডিট (কুরিয়ারের আগে) | `orders:update` | ৪ | ✅ |
+| `/admin/customers/[phone]` | কাস্টমারের অর্ডার, ব্লক | `customers:view` | ৪ | ✅ |
+| `/admin/pages` | পেজ ও নীতি এডিট | `settings:manage` | ৪ | ✅ |
 | `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ✅ |
 | `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ⏳ |
 | `/admin/courier` | কুরিয়ার অর্ডার ও স্ট্যাটাস টাইমলাইন | `orders:view` | ৪ | ⏳ |
@@ -62,8 +65,7 @@
 | `/admin/pos` | POS | `orders:update` | ৮ | ⏳ |
 | `/admin/hrm/*` | কর্মী, অ্যাটেনডেন্স, পে-রোল | নতুন `hrm:manage` | ৮ | ⏳ |
 | `/attendance` | কর্মীর মোবাইল চেক-ইন/আউট (সেলফি + GPS) | 👤 স্টাফ | ৮ | ⏳ |
-| `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ⏳ |
-| `/admin/customers/[id]` | কাস্টমারের বিস্তারিত | `customers:view` | ৪ | ⏳ |
+| `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ✅ |
 | `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ✅ |
 | `/admin/staff` | স্টাফ অ্যাকাউন্ট | `staff:manage` | ৪ | ⏳ |
 | `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ✅ |
@@ -102,7 +104,10 @@
 | `admin/products.ts` | `saveProduct`, `setProductFlag`, `deleteProduct` (অর্ডার থাকলে নিষ্ক্রিয়) | `products:edit` | ✅ |
 | `admin/categories.ts` | `saveCategory`, `deleteCategory`, `saveBrand`, `deleteBrand` | `products:edit` | ✅ |
 | `admin/orders.ts` | `createManualOrder`, `updateOrder`, `updateOrderStatus` ✅ (ফেজ ৩), `addOrderNote`, `receiveReturn`, `bookCourier` | `orders:update` | ⏳ |
-| `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
+| `admin/customers.ts` | `blockPhone`, `unblockPhone` | `customers:view` | ✅ |
+| `admin/order-edit.ts` | `updateOrder` | `orders:update` | ✅ |
+| `admin/manual-order.ts` | `createManualOrder`, `lookupCustomer`, `searchOrderProducts` | `orders:update` | ✅ |
+| `admin/pages.ts` | `savePage`, `resetPage` | `settings:manage` | ✅ |
 | `admin/coupons.ts` | `saveCoupon`, `setCouponActive`, `deleteCoupon` | `coupons:manage` | ✅ |
 | `admin/staff.ts` | `createStaff`, `changeRole` | `staff:manage` | ⏳ |
 | `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |

@@ -89,6 +89,7 @@ model User {
   cart      Cart?
 
   createdOrders Order[]         @relation("OrderCreatedBy")
+  blockedPhones BlockedPhone[]  @relation("BlockedBy")
   orderActivity OrderActivity[]
 
   createdAt DateTime @default(now())
@@ -374,6 +375,7 @@ enum OrderActivityKind {
   CREATED
   STATUS_CHANGED
   NOTE
+  EDITED
 }
 
 // অর্ডারের ইতিহাস ও মালিকের নিজের নোট — কাস্টমার কখনো দেখেন না
@@ -388,4 +390,13 @@ model OrderActivity {
   createdAt DateTime          @default(now())
 
   @@index([orderId, createdAt])
+}
+
+// ফেক/বারবার বাতিল করা নম্বর — ওয়েবসাইটে অর্ডার নেয় না, হাতে তোলার সময় সতর্ক করে
+model BlockedPhone {
+  phone       String   @id
+  reason      String?
+  createdById String?
+  createdBy   User?    @relation("BlockedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
 }

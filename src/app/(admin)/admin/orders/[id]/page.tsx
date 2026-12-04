@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MessageCircle, Phone, Printer } from "lucide-react";
+import { ArrowLeft, MessageCircle, Pencil, Phone, Printer } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { formatBDT } from "@/lib/format";
-import { NEXT_STATUS, STATUS_LABEL, STATUS_STYLE } from "@/lib/order-status";
+import { EDITABLE, NEXT_STATUS, STATUS_LABEL, STATUS_STYLE } from "@/lib/order-status";
 import { ZONE_LABEL } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,9 +79,10 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
     address?: string;
   };
   const addressText = [addr.address, addr.area, addr.district].filter(Boolean).join(", ");
-  const previous = await prisma.order.count({
-    where: { customerPhone: order.customerPhone, id: { not: order.id } },
-  });
+  const [previous, blocked] = await Promise.all([
+    prisma.order.count({ where: { customerPhone: order.customerPhone, id: { not: order.id } } }),
+    prisma.blockedPhone.findUnique({ where: { phone: order.customerPhone } }),
+  ]);
 
   return (
     <div className="grid gap-4">
@@ -114,6 +115,14 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
         >
           <Printer className="size-4" /> ইনভয়েস প্রিন্ট
         </Link>
+        {can(user.role, "orders:update") && EDITABLE.includes(order.status) ? (
+          <Link
+            href={`/admin/orders/${order.id}/edit`}
+            className="mt-3 ml-2 inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
+          >
+            <Pencil className="size-4" /> এডিট
+          </Link>
+        ) : null}
       </div>
 
       {can(user.role, "orders:update") ? (
@@ -124,7 +133,17 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="কাস্টমার">
-          <p className="font-medium">{order.customerName}</p>
+          <Link
+            href={`/admin/customers/${order.customerPhone}`}
+            className="font-medium underline-offset-4 hover:underline"
+          >
+            {order.customerName}
+          </Link>
+          {blocked ? (
+            <p className="mt-1 rounded-md bg-rose-100 px-2 py-1 text-xs font-medium text-rose-900">
+              এই নম্বরটি ব্লক করা আছে
+            </p>
+          ) : null}
           <p className="text-muted-foreground text-sm">
             {order.customerPhone}
             {previous > 0 ? ` · আগে ${previous}টি অর্ডার` : " · প্রথম অর্ডার"}
@@ -226,7 +245,11 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
               <span
                 className={cn(
                   "absolute top-1.5 -left-[21px] size-2.5 rounded-full",
-                  a.kind === "NOTE" ? "bg-amber-500" : "bg-muted-foreground/50",
+                  a.kind === "NOTE"
+                    ? "bg-amber-500"
+                    : a.kind === "EDITED"
+                      ? "bg-sky-500"
+                      : "bg-muted-foreground/50",
                 )}
                 aria-hidden
               />

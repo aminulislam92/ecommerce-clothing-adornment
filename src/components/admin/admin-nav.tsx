@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Boxes,
   ExternalLink,
+  FileText,
   FolderTree,
   LayoutDashboard,
   Menu,
@@ -26,6 +27,7 @@ const ICONS = {
   "/admin/brands": Tags,
   "/admin/customers": Users,
   "/admin/coupons": Tag,
+  "/admin/pages": FileText,
   "/admin/settings": Settings,
 } as const;
 

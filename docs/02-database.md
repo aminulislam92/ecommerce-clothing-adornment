@@ -155,3 +155,9 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `Order.createdById` → `User` (relation `OrderCreatedBy`) — হাতে তোলা অর্ডার কে তুলেছেন
 - নতুন `OrderActivity` (`CREATED` / `STATUS_CHANGED` / `NOTE`) — অর্ডারের ইতিহাস ও মালিকের নিজের নোট; কাস্টমার কখনো দেখেন না
 - `User.orders` relation-এর নাম এখন `OrderCustomer` (ডাটাবেসে কোনো বদল নেই)
+
+### ফেজ ৪-এর migration — `20261204151920_customers_edit`
+
+- নতুন `BlockedPhone` (ফোন, কারণ, কে ব্লক করেছেন) — ব্লক নম্বরে ওয়েবসাইট অর্ডার বন্ধ
+- `OrderActivityKind`-এ `EDITED` — অর্ডার এডিটের ইতিহাস
+- তথ্য পেজ `Setting` টেবিলে `page:<slug>` কী-তে (`{ title, body }`); না থাকলে কোডের ডিফল্ট লেখা

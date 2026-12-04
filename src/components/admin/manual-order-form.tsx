@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Minus, Plus, Search, Trash2, UserCheck, UserPlus } from "lucide-react";
+import { Minus, Plus, Search, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
+import { updateOrder } from "@/actions/admin/order-edit";
 import {
   createManualOrder,
   lookupCustomer,
@@ -34,7 +35,7 @@ const GROUPS = Object.entries(DIVISIONS).map(([key, bn]) => ({
   districts: DISTRICTS.filter((d) => d.division === key),
 }));
 
-type Line = PickableVariant & { quantity: number; unitPrice: number };
+export type Line = PickableVariant & { quantity: number; unitPrice: number };
 type Errors = Record<string, string[] | undefined>;
 
 function Err({ errors }: { errors?: string[] }) {
@@ -52,25 +53,49 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const num = (v: string) => (v.trim() === "" ? 0 : Math.max(0, Number(v) || 0));
 
-export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
-  const [source, setSource] = useState<(typeof MANUAL_SOURCES)[number]>("FACEBOOK");
-  const [phone, setPhone] = useState("");
-  const [name, setName] = useState("");
-  const [district, setDistrict] = useState("");
-  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">("");
-  const [area, setArea] = useState("");
-  const [address, setAddress] = useState("");
+export type OrderFormInitial = {
+  orderId: string;
+  source: (typeof MANUAL_SOURCES)[number] | "WEBSITE";
+  phone: string;
+  name: string;
+  district: string;
+  dhakaArea: "city" | "outskirts" | "";
+  area: string;
+  address: string;
+  note: string;
+  lines: Line[];
+  delivery: number;
+  discount: number;
+  advance: number;
+};
+
+/** নতুন অর্ডার তোলা, অথবা edit দিলে আগের অর্ডার বদলানো — একই ফর্ম */
+export function ManualOrderForm({
+  rates,
+  edit,
+}: {
+  rates: DeliveryRates;
+  edit?: OrderFormInitial;
+}) {
+  const [source, setSource] = useState<OrderFormInitial["source"]>(edit?.source ?? "FACEBOOK");
+  const [phone, setPhone] = useState(edit?.phone ?? "");
+  const [name, setName] = useState(edit?.name ?? "");
+  const [district, setDistrict] = useState(edit?.district ?? "");
+  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">(edit?.dhakaArea ?? "");
+  const [area, setArea] = useState(edit?.area ?? "");
+  const [address, setAddress] = useState(edit?.address ?? "");
   const [customer, setCustomer] = useState<CustomerLookup | null | "new">(null);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickableVariant[]>([]);
   const [searching, startSearch] = useTransition();
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
 
-  const [delivery, setDelivery] = useState("");
-  const deliveryTouched = useRef(false);
-  const [discount, setDiscount] = useState("");
-  const [advance, setAdvance] = useState("");
+  const [delivery, setDelivery] = useState(edit ? String(edit.delivery) : "");
+  // এডিটে আগের চার্জ রাখা হয় — জেলা বদলালেও নিজে থেকে বদলায় না
+  const deliveryTouched = useRef(!!edit);
+  const [discount, setDiscount] = useState(edit?.discount ? String(edit.discount) : "");
+  const [advance, setAdvance] = useState(edit?.advance ? String(edit.advance) : "");
   const [confirm, setConfirm] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
@@ -134,8 +159,8 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
   function submit() {
     setFormError("");
     startTransition(async () => {
-      const res = await createManualOrder({
-        source,
+      const input = {
+        source: source === "WEBSITE" ? ("OTHER" as const) : source,
         name,
         phone,
         district,
@@ -154,7 +179,10 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
         discount: num(discount),
         advancePaid: num(advance),
         confirm,
-      });
+      };
+      const res = edit
+        ? await updateOrder(edit.orderId, { ...input, source })
+        : await createManualOrder(input);
       // সফল হলে সার্ভার নিজেই অর্ডারের পেজে নিয়ে যায়
       if (res && !res.ok) {
         setErrors(res.fieldErrors ?? {});
@@ -180,7 +208,14 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
     >
       <div className="grid gap-4">
         <Section title="অর্ডার কোথা থেকে এলো">
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="অর্ডারের উৎস">
+          {source === "WEBSITE" ? (
+            <p className="text-muted-foreground text-sm">ওয়েবসাইট থেকে আসা অর্ডার</p>
+          ) : null}
+          <div
+            className={cn("flex flex-wrap gap-2", source === "WEBSITE" && "hidden")}
+            role="radiogroup"
+            aria-label="অর্ডারের উৎস"
+          >
             {MANUAL_SOURCES.map((s) => (
               <button
                 key={s}
@@ -222,6 +257,13 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
             {customer === "new" ? (
               <p className="flex items-center gap-2 rounded-lg bg-sky-50 p-2 text-sm text-sky-900">
                 <UserPlus className="size-4" /> নতুন কাস্টমার
+              </p>
+            ) : customer && customer.blocked ? (
+              <p className="flex items-center gap-2 rounded-lg bg-rose-100 p-2 text-sm font-medium text-rose-900">
+                <UserX className="size-4" /> এই নম্বরটি ব্লক করা আছে
+                {customer.orders > 0
+                  ? ` · ${customer.orders}টি অর্ডার, ${customer.cancelled}টি বাতিল/ফেরত`
+                  : ""}
               </p>
             ) : customer ? (
               <p
@@ -445,9 +487,14 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
         <Section title="নোট">
           <div className="grid gap-2">
             <Label htmlFor="note">কাস্টমারের নির্দেশনা (কুরিয়ারেও যাবে)</Label>
-            <Textarea id="note" rows={2} placeholder="যেমন: বিকেলে ফোন দেবেন" />
+            <Textarea
+              id="note"
+              rows={2}
+              placeholder="যেমন: বিকেলে ফোন দেবেন"
+              defaultValue={edit?.note}
+            />
           </div>
-          <div className="grid gap-2">
+          <div className={cn("grid gap-2", edit && "hidden")}>
             <Label htmlFor="internalNote">নিজের নোট (কাস্টমার দেখবেন না)</Label>
             <Textarea
               id="internalNote"
@@ -533,7 +580,7 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
             <dd>{formatBDT(due)}</dd>
           </div>
         </dl>
-        <label className="flex items-start gap-2 text-sm">
+        <label className={cn("flex items-start gap-2 text-sm", edit && "hidden")}>
           <input
             type="checkbox"
             checked={confirm}
@@ -554,7 +601,7 @@ export function ManualOrderForm({ rates }: { rates: DeliveryRates }) {
           disabled={pending}
           className="bg-primary text-primary-foreground h-12 rounded-lg font-semibold disabled:opacity-60"
         >
-          {pending ? "সেভ হচ্ছে..." : "অর্ডার সেভ করুন"}
+          {pending ? "সেভ হচ্ছে..." : edit ? "পরিবর্তন সেভ করুন" : "অর্ডার সেভ করুন"}
         </button>
       </aside>
     </form>

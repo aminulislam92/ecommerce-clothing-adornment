@@ -27,6 +27,7 @@ export type CustomerLookup = {
   orders: number;
   delivered: number;
   cancelled: number; // বাতিল + ফেরত
+  blocked: boolean;
 };
 
 /** ফোন নম্বর দিলে আগের অর্ডার থেকে নাম-ঠিকানা আর ইতিহাস — পুরনো কাস্টমার চেনা ও ফেক অর্ডার আঁচ করা */
@@ -40,7 +41,20 @@ export async function lookupCustomer(phoneInput: string): Promise<CustomerLookup
     select: { customerName: true, shippingAddress: true, status: true },
     take: 50,
   });
-  if (orders.length === 0) return null;
+  const blocked = !!(await prisma.blockedPhone.findUnique({ where: { phone } }));
+  if (orders.length === 0)
+    return blocked
+      ? {
+          name: "",
+          district: null,
+          area: "",
+          address: "",
+          orders: 0,
+          delivered: 0,
+          cancelled: 0,
+          blocked,
+        }
+      : null;
   const last = orders[0];
   const addr = last.shippingAddress as { districtEn?: string; area?: string; address?: string };
   return {
@@ -51,6 +65,7 @@ export async function lookupCustomer(phoneInput: string): Promise<CustomerLookup
     orders: orders.length,
     delivered: orders.filter((o) => o.status === "DELIVERED").length,
     cancelled: orders.filter((o) => o.status === "CANCELLED" || o.status === "RETURNED").length,
+    blocked,
   };
 }
 

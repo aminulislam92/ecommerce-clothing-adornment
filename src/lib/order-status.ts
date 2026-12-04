@@ -37,3 +37,6 @@ export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
 export const RESTOCK_STATUSES: OrderStatus[] = ["CANCELLED", "RETURNED"];
 
 export const ORDER_STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];
+
+// কুরিয়ারে দেওয়ার পর অর্ডার বদলানো যায় না — পার্সেলের সাথে মিল রাখতে
+export const EDITABLE: OrderStatus[] = ["PENDING", "ON_HOLD", "CONFIRMED"];

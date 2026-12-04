@@ -11,6 +11,7 @@ import { generateOrderNumber } from "@/lib/format";
 import { rateLimit } from "@/lib/rate-limit";
 import { computeTotals, deliveryChargeFor, evaluateCoupon } from "@/lib/pricing";
 import { notifyOwnerNewOrder } from "@/lib/notify";
+import { isPhoneBlocked } from "@/lib/customers";
 import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { checkoutSchema, type CheckoutInput } from "@/validations/checkout";
@@ -56,6 +57,12 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error);
   const data = parsed.data;
+
+  if (await isPhoneBlocked(data.phone))
+    return {
+      ok: false,
+      error: "এই নম্বর থেকে অনলাইনে অর্ডার নেওয়া যাচ্ছে না — অর্ডার করতে দোকানে সরাসরি ফোন করুন",
+    };
 
   const sid = await readCartSessionId();
   const lines = await getCartLines(sid);

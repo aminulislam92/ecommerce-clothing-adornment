@@ -163,6 +163,23 @@ export async function SiteFooter() {
           </ul>
         </div>
       </div>
+      <nav aria-label="নীতিমালা" className="mx-auto max-w-6xl px-4 pb-6">
+        <ul className="text-muted-foreground flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          {[
+            ["delivery", "ডেলিভারি নীতি"],
+            ["return", "রিটার্ন ও রিফান্ড"],
+            ["privacy", "গোপনীয়তা নীতি"],
+            ["terms", "শর্তাবলি"],
+            ["about", "আমাদের সম্পর্কে"],
+          ].map(([slug, label]) => (
+            <li key={slug}>
+              <Link href={`/page/${slug}`} className="hover:text-foreground">
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <p className="text-muted-foreground border-t py-4 text-center text-xs">© {site.name}</p>
     </footer>
   );

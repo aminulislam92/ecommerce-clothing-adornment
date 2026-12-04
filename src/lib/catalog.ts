@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_PAGES, type PageSlug } from "@/lib/pages";
 
 // স্টোরফ্রন্টের সব ক্যাটালগ ডাটা এখানে — "use cache" দিয়ে সার্ভারে ক্যাশ, ট্যাগ "catalog"।
 // অ্যাডমিনে পণ্য/ক্যাটাগরি বদলালে updateTag("catalog") ক্যাশ খালি করে দেয়।
@@ -79,6 +80,22 @@ export async function getSite(): Promise<SiteInfo> {
     deliveryInsideDhaka: Number(delivery.insideDhaka ?? 70),
     deliverySubDhaka: Number(delivery.subDhaka ?? 100),
     deliveryOutsideDhaka: Number(delivery.outsideDhaka ?? 130),
+  };
+}
+
+// ───────── তথ্য পেজ (ডেলিভারি/রিটার্ন নীতি ইত্যাদি) ─────────
+
+export async function getInfoPage(slug: PageSlug) {
+  "use cache";
+  cacheTag("settings");
+  cacheLife("hours");
+  const row = await prisma.setting.findUnique({ where: { key: `page:${slug}` } });
+  const saved = (row?.value ?? null) as { title?: string; body?: string } | null;
+  const def = DEFAULT_PAGES[slug];
+  return {
+    title: saved?.title?.trim() || def.title,
+    body: saved?.body?.trim() || def.body,
+    customized: !!saved?.body?.trim(),
   };
 }
 
