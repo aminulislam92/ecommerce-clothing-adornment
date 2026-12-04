@@ -34,9 +34,9 @@ cPanel → **Setup Node.js App** → **Create Application**:
 
 | ফিল্ড | মান |
 | --- | --- |
-| Node.js version | 22 (না থাকলে সর্বোচ্চ ≥ 20.9) |
+| Node.js version | 24 (ডেমো সার্ভারে 24.22.3; GitHub ওয়ার্কফ্লোও 24 — দুটো মিলতে হবে) |
 | Application mode | Production |
-| Application root | `apps/demo-shop` |
+| Application root | `demo-app` |
 | Application URL | `demo.aminsdev.com` |
 | Application startup file | `server.js` |
 
@@ -71,9 +71,10 @@ Repo → **Settings → Environments** → `demo` ও `production` তৈরি 
 | `SSH_PORT` | `21098` |
 | `SSH_USER` | cPanel ইউজারনেম |
 | `SSH_PRIVATE_KEY` | `deploy_key` ফাইলের পুরো লেখা |
-| `APP_PATH` | `/home/<cpanel_user>/apps/demo-shop` |
+| `APP_PATH` | `/home/<cpanel_user>/demo-app` |
 | `DATABASE_URL` | ১.১ থেকে |
 | `AUTH_SECRET` | ১.৩-এর মতো একই |
+| `SITE_URL` | `https://demo.aminsdev.com` (বিল্ডের সময় `NEXT_PUBLIC_SITE_URL` হয়) |
 
 `production` environment-এ **Required reviewers** চালু করুন — main-এ push হলেও আপনার অনুমোদন ছাড়া ডেপ্লয় হবে না।
 
@@ -94,7 +95,7 @@ git push origin develop        # → demo.aminsdev.com
 
 ```bash
 ssh -p 21098 <user>@<host>
-cd ~/apps/demo-shop && source ~/nodevenv/apps/demo-shop/22/bin/activate
+cd ~/demo-app && source ~/nodevenv/demo-app/24/bin/activate
 npx -y tsx prisma/seed.ts
 ```
 
@@ -110,7 +111,7 @@ npx -y tsx prisma/seed.ts
 
 | লক্ষণ | কারণ ও সমাধান |
 | --- | --- |
-| 503 / "Incomplete response" | অ্যাপ চালু হয়নি — cPanel-এ **Restart**; `~/apps/demo-shop/stderr.log` দেখুন |
+| 503 / "Incomplete response" | অ্যাপ চালু হয়নি — cPanel-এ **Restart**; `~/demo-app/stderr.log` দেখুন |
 | `Cannot find module 'next'` | rsync অসম্পূর্ণ — `.next/standalone/node_modules` আছে কিনা দেখুন, আবার ডেপ্লয় |
 | CSS/ছবি লোড হয় না | `.next/static` ও `public` কপি হয়নি — deploy.yml-এর "Package" ধাপ দেখুন |
 | `P1000 Authentication failed` | `DATABASE_URL`-এ ইউজার/ডাটাবেসের নামে cPanel প্রিফিক্স বাদ পড়েছে |
