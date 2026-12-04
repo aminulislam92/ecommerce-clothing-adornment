@@ -63,10 +63,12 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            # কোনো ধাপ ব্যর্থ হলে (যেমন migration) পুরো ডিপ্লয় লাল দেখাবে
+            set -e
             APP="${{ secrets.APP_PATH }}"
             cd "$APP"
             # cPanel Node.js App-এর virtualenv: ~/nodevenv/<Application root>/<Node version>
-            source "$HOME/nodevenv/${APP#$HOME/}/24/bin/activate" 2>/dev/null || true
+            source "$HOME/nodevenv/${APP#$HOME/}/24/bin/activate"
             DATABASE_URL="${{ secrets.DATABASE_URL }}" npx -y prisma@7.10.1 migrate deploy
             mkdir -p tmp uploads && touch tmp/restart.txt
             echo "✅ Deployed ${{ github.sha }}"
