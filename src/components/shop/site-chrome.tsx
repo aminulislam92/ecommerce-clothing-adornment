@@ -175,7 +175,8 @@ export async function ChatButton() {
   const href = site.whatsapp
     ? `https://wa.me/${site.whatsapp}`
     : site.messenger
-      ? `https://${site.messenger.replace(/^https?:\/\//, "")}`
+      ? // সেটিংসে শুধু পেজের ইউজারনেম থাকে; পুরনো ডাটায় "m.me/..." থাকতে পারে
+        `https://${site.messenger.includes("/") ? site.messenger.replace(/^https?:\/\//, "") : `m.me/${site.messenger}`}`
       : null;
   if (!href) return null;
   return (

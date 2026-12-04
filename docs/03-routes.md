@@ -35,7 +35,7 @@
 
 | রুট | পেজ | permission | ফেজ | অবস্থা |
 | --- | --- | --- | --- | --- |
-| `/admin` | ড্যাশবোর্ড | `dashboard:view` | ৪ | ✅ (প্লেসহোল্ডার) |
+| `/admin` | ড্যাশবোর্ড | `dashboard:view` | ৪ | ✅ |
 | `/admin/no-access` | অনুমতি নেই | 🛠️ | ১ | ✅ |
 | `/admin/products` | পণ্য তালিকা (`?q=&category=&status=&page=`) | `products:view` | ২ | ✅ |
 | `/admin/products/new` | নতুন পণ্য | `products:edit` | ২ | ✅ |
@@ -64,9 +64,9 @@
 | `/attendance` | কর্মীর মোবাইল চেক-ইন/আউট (সেলফি + GPS) | 👤 স্টাফ | ৮ | ⏳ |
 | `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ⏳ |
 | `/admin/customers/[id]` | কাস্টমারের বিস্তারিত | `customers:view` | ৪ | ⏳ |
-| `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ⏳ |
+| `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ✅ |
 | `/admin/staff` | স্টাফ অ্যাকাউন্ট | `staff:manage` | ৪ | ⏳ |
-| `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ⏳ |
+| `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ✅ |
 | `/admin/reports` | রিপোর্ট | `reports:view` | ৬ | ⏳ |
 
 ## API রুট — `src/app/api/`
@@ -103,9 +103,9 @@
 | `admin/categories.ts` | `saveCategory`, `deleteCategory`, `saveBrand`, `deleteBrand` | `products:edit` | ✅ |
 | `admin/orders.ts` | `createManualOrder`, `updateOrder`, `updateOrderStatus` ✅ (ফেজ ৩), `addOrderNote`, `receiveReturn`, `bookCourier` | `orders:update` | ⏳ |
 | `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
-| `admin/coupons.ts` | কুপন CRUD | `coupons:manage` | ⏳ |
+| `admin/coupons.ts` | `saveCoupon`, `setCouponActive`, `deleteCoupon` | `coupons:manage` | ✅ |
 | `admin/staff.ts` | `createStaff`, `changeRole` | `staff:manage` | ⏳ |
-| `admin/settings.ts` | `updateSettings` | `settings:manage` | ⏳ |
+| `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
 
 প্রতিটি অ্যাডমিন অ্যাকশনের প্রথম লাইন: `await requirePermission("...")`।
 

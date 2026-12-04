@@ -51,7 +51,14 @@ export function BrandDialog({ brand }: { brand?: Existing }) {
           <DialogHeader>
             <DialogTitle>{brand ? "ব্র্যান্ড এডিট" : "নতুন ব্র্যান্ড"}</DialogTitle>
           </DialogHeader>
-          <form action={onSubmit} className="grid gap-4">
+          <form
+            onSubmit={(e) => {
+              // form action নয়: ভুল থাকলে React ফর্ম খালি করে দিত, লেখা হারিয়ে যেত
+              e.preventDefault();
+              onSubmit(new FormData(e.currentTarget));
+            }}
+            className="grid gap-4"
+          >
             <Field label="নাম" name="name" defaultValue={brand?.name} errors={errors.name} required />
             <Field
               label="স্লাগ (URL) — খালি রাখলে নাম থেকে"

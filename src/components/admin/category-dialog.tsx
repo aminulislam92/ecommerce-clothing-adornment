@@ -59,7 +59,14 @@ export function CategoryDialog({ category, parents }: { category?: Existing; par
           <DialogHeader>
             <DialogTitle>{category ? "ক্যাটাগরি এডিট" : "নতুন ক্যাটাগরি"}</DialogTitle>
           </DialogHeader>
-          <form action={onSubmit} className="grid gap-4">
+          <form
+            onSubmit={(e) => {
+              // form action নয়: ভুল থাকলে React ফর্ম খালি করে দিত, লেখা হারিয়ে যেত
+              e.preventDefault();
+              onSubmit(new FormData(e.currentTarget));
+            }}
+            className="grid gap-4"
+          >
             <Field label="নাম (ইংরেজি)" name="name" defaultValue={category?.name} errors={errors.name} required />
             <Field label="বাংলা নাম" name="nameBn" defaultValue={category?.nameBn ?? ""} errors={errors.nameBn} />
             <Field

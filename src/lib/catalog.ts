@@ -14,7 +14,7 @@ export type SiteInfo = {
   name: string;
   phone: string | null;
   whatsapp: string | null; // 8801XXXXXXXXX
-  messenger: string | null; // m.me/<page>
+  messenger: string | null; // পেজের ইউজারনেম (পুরনো ডাটায় m.me/<page>)
   primaryColor: string;
   logo: string | null;
   address: string | null;
