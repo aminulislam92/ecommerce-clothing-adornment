@@ -17,6 +17,37 @@ export const settingsSchema = z.object({
       .max(300)
       .regex(/^\/uploads\//, "লোগো আপলোড করুন"),
   ),
+  // ব্রাউজার ট্যাবের ছোট আইকন — না দিলে লোগো, তাও না থাকলে ডিফল্ট
+  favicon: optional(
+    z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^\/uploads\//, "আইকন আপলোড করুন"),
+  ),
+  // হোমপেজের ওপরের ব্যানার — চওড়া ছবি; মোবাইলেরটা ঐচ্ছিক (না দিলে বড়টাই)
+  banner: optional(
+    z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^\/uploads\//, "ব্যানার আপলোড করুন"),
+  ),
+  bannerMobile: optional(
+    z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^\/uploads\//, "ব্যানার আপলোড করুন"),
+  ),
+  // ব্যানারে চাপলে কোথায় যাবে — দোকানের পেজ (/category/...) বা পুরো লিংক
+  bannerLink: optional(
+    z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^(\/[^\s]*|https:\/\/[^\s]+)$/, "/ দিয়ে শুরু পেজ বা https:// লিংক দিন"),
+  ),
   phone: z
     .string()
     .transform(normalizePhone)

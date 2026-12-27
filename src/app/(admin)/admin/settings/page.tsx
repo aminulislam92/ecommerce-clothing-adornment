@@ -32,6 +32,10 @@ async function Settings() {
       initial={{
         name: site.name,
         logo: site.logo ?? "",
+        favicon: site.favicon ?? "",
+        banner: site.banner ?? "",
+        bannerMobile: site.bannerMobile ?? "",
+        bannerLink: site.bannerLink ?? "",
         phone: site.phone ?? "",
         whatsapp: site.whatsapp ?? "",
         messenger: site.messenger ?? "",
