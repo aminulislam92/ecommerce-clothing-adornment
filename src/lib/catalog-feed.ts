@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSite } from "@/lib/catalog";
+import { regularPrice, unitPrice } from "@/lib/pricing";
 
 // ফেসবুক/ইনস্টাগ্রাম ক্যাটালগ (Commerce Manager → Data feed)। প্রতিটি সাইজ/রঙ আলাদা আইটেম,
 // একই পণ্যের সব ভ্যারিয়েন্ট item_group_id দিয়ে এক গ্রুপে। g:id = ভ্যারিয়েন্ট আইডি — পিক্সেলের
@@ -42,8 +43,18 @@ export async function buildFacebookFeed(origin: string): Promise<string> {
         brand: { select: { name: true } },
         images: { orderBy: { position: "asc" }, take: 10, select: { url: true } },
         variants: {
-          orderBy: { id: "asc" },
-          select: { id: true, color: true, size: true, price: true, stock: true },
+          where: { isActive: true },
+          orderBy: [{ position: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            color: true,
+            size: true,
+            label: true,
+            price: true,
+            salePrice: true,
+            stock: true,
+            image: true,
+          },
         },
       },
     }),
@@ -56,20 +67,21 @@ export async function buildFacebookFeed(origin: string): Promise<string> {
     const [img, ...more] = p.images.map((i) => abs(origin, i.url));
     const link = `${origin}/product/${p.slug}`;
     for (const v of p.variants) {
-      const base = v.price !== null ? Number(v.price) : Number(p.basePrice);
-      const sale = v.price === null && p.salePrice !== null ? Number(p.salePrice) : null;
+      const base = regularPrice(v, p);
+      const price = unitPrice(v, p);
+      const sale = price < base ? price : null;
       const fields: [string, string | null][] = [
         ["g:id", v.id],
         ["g:item_group_id", p.id],
-        ["g:title", [title, v.color, v.size].filter(Boolean).join(" - ").slice(0, 200)],
+        ["g:title", [title, v.label].filter(Boolean).join(" - ").slice(0, 200)],
         ["g:description", desc],
         ["g:link", `${link}?v=${v.id}`],
-        ["g:image_link", img],
+        ["g:image_link", v.image ? abs(origin, v.image) : img],
         ["g:availability", v.stock > 0 ? "in stock" : "out of stock"],
         ["g:inventory", String(Math.max(0, v.stock))],
         ["g:condition", "new"],
         ["g:price", money(base)],
-        ["g:sale_price", sale !== null && sale < base ? money(sale) : null],
+        ["g:sale_price", sale !== null ? money(sale) : null],
         ["g:brand", (p.brand?.name || site.name).slice(0, 100)],
         ["g:product_type", p.category.nameBn || p.category.name],
         ["g:color", v.color],

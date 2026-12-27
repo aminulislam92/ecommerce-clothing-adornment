@@ -30,7 +30,12 @@ export type CartLine = {
   available: boolean; // পণ্য চালু আছে ও স্টক আছে
 };
 
-export function variantLabel(v: { color: string | null; size: string | null }) {
+export function variantLabel(v: {
+  label?: string | null;
+  color: string | null;
+  size: string | null;
+}) {
+  if (v.label) return v.label;
   return [v.color, v.size && `সাইজ ${v.size}`].filter(Boolean).join(", ") || null;
 }
 
@@ -68,10 +73,7 @@ export async function getCartLines(sessionId = undefined as string | null | unde
   return cart.items.map((item): CartLine => {
     const v = item.variant;
     const p = v.product;
-    const price = unitPrice(v.price === null ? null : Number(v.price), {
-      basePrice: Number(p.basePrice),
-      salePrice: p.salePrice === null ? null : Number(p.salePrice),
-    });
+    const price = unitPrice(v, p);
     return {
       id: item.id,
       variantId: v.id,
@@ -83,7 +85,7 @@ export async function getCartLines(sessionId = undefined as string | null | unde
       price,
       quantity: item.quantity,
       stock: v.stock,
-      available: p.isActive && v.stock >= item.quantity,
+      available: p.isActive && v.isActive && v.stock >= item.quantity,
     };
   });
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requirePermission } from "@/lib/dal";
-import { getCatalogOptions } from "@/lib/catalog-options";
+import { getAttributeOptions, getCatalogOptions } from "@/lib/catalog-options";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/admin/page-header";
 import { ProductForm } from "@/components/admin/product-form";
@@ -21,9 +21,12 @@ export default function NewProductPage() {
 
 async function NewProduct() {
   await requirePermission("products:edit");
-  const { categories, brands } = await getCatalogOptions();
+  const [{ categories, brands }, attributes] = await Promise.all([
+    getCatalogOptions(),
+    getAttributeOptions(),
+  ]);
   if (categories.length === 0) {
     return <p className="text-muted-foreground">আগে অন্তত একটি ক্যাটাগরি তৈরি করুন।</p>;
   }
-  return <ProductForm categories={categories} brands={brands} />;
+  return <ProductForm categories={categories} brands={brands} attributes={attributes} />;
 }

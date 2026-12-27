@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
-import { getCatalogOptions } from "@/lib/catalog-options";
+import { getAttributeOptions, getCatalogOptions } from "@/lib/catalog-options";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/admin/page-header";
 import { ProductForm, type ProductFormValues } from "@/components/admin/product-form";
@@ -24,15 +24,20 @@ export default function EditProductPage({ params }: PageProps<"/admin/products/[
 async function EditProduct({ params }: { params: PageProps<"/admin/products/[id]">["params"] }) {
   await requirePermission("products:edit");
   const { id } = await params;
-  const [product, options] = await Promise.all([
+  const [product, options, attributes] = await Promise.all([
     prisma.product.findUnique({
       where: { id },
       include: {
         images: { orderBy: { position: "asc" } },
-        variants: { orderBy: [{ color: "asc" }, { size: "asc" }] },
+        attributes: { orderBy: { position: "asc" } },
+        variants: {
+          orderBy: [{ position: "asc" }, { sku: "asc" }],
+          include: { options: { select: { attributeId: true, valueId: true } } },
+        },
       },
     }),
     getCatalogOptions(),
+    getAttributeOptions(),
   ]);
   if (!product) notFound();
 
@@ -42,7 +47,9 @@ async function EditProduct({ params }: { params: PageProps<"/admin/products/[id]
     nameBn: product.nameBn ?? "",
     slug: product.slug,
     description: product.description ?? "",
-    specs: Array.isArray(product.specs) ? (product.specs as { label: string; value: string }[]) : [],
+    specs: Array.isArray(product.specs)
+      ? (product.specs as { label: string; value: string }[])
+      : [],
     basePrice: product.basePrice.toString(),
     salePrice: product.salePrice?.toString() ?? "",
     categoryId: product.categoryId,
@@ -50,15 +57,37 @@ async function EditProduct({ params }: { params: PageProps<"/admin/products/[id]
     isActive: product.isActive,
     isFeatured: product.isFeatured,
     images: product.images.map((i) => ({ url: i.url, alt: i.alt ?? "" })),
+    type: product.type,
+    // প্রতিটি অ্যাট্রিবিউটে এই পণ্যে ব্যবহৃত মানগুলো (অ্যাট্রিবিউটের মানের ক্রমে)
+    attributes: product.attributes.map((pa) => {
+      const used = new Set(
+        product.variants.flatMap((v) =>
+          v.options.filter((o) => o.attributeId === pa.attributeId).map((o) => o.valueId),
+        ),
+      );
+      const all = attributes.find((a) => a.id === pa.attributeId)?.values ?? [];
+      return {
+        attributeId: pa.attributeId,
+        valueIds: all.filter((x) => used.has(x.id)).map((x) => x.id),
+      };
+    }),
     variants: product.variants.map((v) => ({
       id: v.id,
-      size: v.size ?? "",
-      color: v.color ?? "",
+      options: Object.fromEntries(v.options.map((o) => [o.attributeId, o.valueId])),
       sku: v.sku,
       price: v.price?.toString() ?? "",
+      salePrice: v.salePrice?.toString() ?? "",
+      costPrice: v.costPrice?.toString() ?? "",
+      barcode: v.barcode ?? "",
       stock: String(v.stock),
+      lowStockAt: v.lowStockAt?.toString() ?? "",
+      weight: v.weight?.toString() ?? "",
+      image: v.image ?? "",
+      isActive: v.isActive,
     })),
   };
 
-  return <ProductForm productId={product.id} initial={initial} {...options} />;
+  return (
+    <ProductForm productId={product.id} initial={initial} attributes={attributes} {...options} />
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export function ProductGallery({
@@ -11,6 +11,15 @@ export function ProductGallery({
   title: string;
 }) {
   const [index, setIndex] = useState(0);
+  // ভ্যারিয়েন্ট বাছাই করলে তার ছবিতে যাওয়া (product-purchase থেকে)
+  useEffect(() => {
+    const onImage = (e: Event) => {
+      const i = images.findIndex((img) => img.url === (e as CustomEvent<string>).detail);
+      if (i >= 0) setIndex(i);
+    };
+    window.addEventListener("product:image", onImage);
+    return () => window.removeEventListener("product:image", onImage);
+  }, [images]);
   if (images.length === 0) return <div className="bg-shelf aspect-[4/5] rounded-2xl" />;
   const current = images[Math.min(index, images.length - 1)];
   return (

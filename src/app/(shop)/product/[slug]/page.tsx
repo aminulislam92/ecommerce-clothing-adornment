@@ -46,7 +46,7 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
   const related = await getRelated(p.id, p.categoryId);
   const title = p.nameBn || p.name;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const lowest = Math.min(...p.variants.map((v) => v.price));
+  const lowest = p.variants.length ? Math.min(...p.variants.map((v) => v.price)) : p.basePrice;
   const inStock = p.variants.some((v) => v.stock > 0);
 
   // গুগলের জন্য পণ্যের structured data (দাম, স্টক)
@@ -114,13 +114,20 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
           </div>
 
           <div className="mt-6">
-            <ProductPurchase
-              title={title}
-              variants={p.variants}
-              whatsapp={site.whatsapp}
-              phone={site.phone}
-              productUrl={`${siteUrl}/product/${p.slug}`}
-            />
+            {p.variants.length ? (
+              <ProductPurchase
+                title={title}
+                attributes={p.attributes}
+                variants={p.variants}
+                whatsapp={site.whatsapp}
+                phone={site.phone}
+                productUrl={`${siteUrl}/product/${p.slug}`}
+              />
+            ) : (
+              <p className="text-destructive text-sm font-medium" role="status">
+                এই পণ্যটি এখন পাওয়া যাচ্ছে না
+              </p>
+            )}
           </div>
 
           <div className="mt-5">

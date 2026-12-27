@@ -4,6 +4,15 @@ import { Suspense } from "react";
 import { Pencil, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_LOW_STOCK, isLowStock } from "@/lib/stock";
+
+/** যেসব পণ্যের কোনো চালু ভ্যারিয়েন্ট তার সীমার নিচে */
+async function lowStockProductIds() {
+  const rows = await prisma.$queryRaw<{ productId: string }[]>`
+    SELECT DISTINCT "productId" FROM "ProductVariant"
+    WHERE "isActive" AND "stock" <= COALESCE("lowStockAt", ${DEFAULT_LOW_STOCK})`;
+  return rows.map((r) => r.productId);
+}
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { formatBDT } from "@/lib/format";
@@ -13,7 +22,14 @@ import { deleteProduct } from "@/actions/admin/products";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { PageHeader } from "@/components/admin/page-header";
 import { SearchForm } from "@/components/admin/search-form";
 import { NativeSelect } from "@/components/admin/native-select";
@@ -23,8 +39,6 @@ import { ProductFlagSwitch } from "@/components/admin/product-flag-switch";
 
 export const metadata: Metadata = { title: "পণ্য" };
 
-const LOW_STOCK = 5;
-
 export default function ProductsPage({ searchParams }: PageProps<"/admin/products">) {
   return (
     <Suspense fallback={<Skeleton className="h-[600px] w-full" />}>
@@ -33,7 +47,11 @@ export default function ProductsPage({ searchParams }: PageProps<"/admin/product
   );
 }
 
-async function Products({ searchParams }: { searchParams: PageProps<"/admin/products">["searchParams"] }) {
+async function Products({
+  searchParams,
+}: {
+  searchParams: PageProps<"/admin/products">["searchParams"];
+}) {
   const user = await requirePermission("products:view");
   const canEdit = can(user.role, "products:edit");
   const sp = await searchParams;
@@ -57,7 +75,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
     ...(status === "active" ? { isActive: true } : {}),
     ...(status === "inactive" ? { isActive: false } : {}),
     ...(status === "featured" ? { isFeatured: true } : {}),
-    ...(status === "low" ? { variants: { some: { stock: { lte: LOW_STOCK } } } } : {}),
+    ...(status === "low" ? { id: { in: await lowStockProductIds() } } : {}),
   };
 
   const [total, products, options] = await Promise.all([
@@ -69,7 +87,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
       include: {
         category: { select: { name: true } },
         images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
-        variants: { select: { stock: true } },
+        variants: { select: { stock: true, lowStockAt: true, isActive: true } },
       },
     }),
     getCatalogOptions(),
@@ -90,7 +108,12 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
       />
 
       <SearchForm placeholder="নাম বা SKU..." defaultValue={q}>
-        <NativeSelect name="category" defaultValue={category} className="w-44" aria-label="ক্যাটাগরি">
+        <NativeSelect
+          name="category"
+          defaultValue={category}
+          className="w-44"
+          aria-label="ক্যাটাগরি"
+        >
           <option value="">সব ক্যাটাগরি</option>
           {options.categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -103,7 +126,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
           <option value="active">চালু</option>
           <option value="inactive">লুকানো</option>
           <option value="featured">ফিচার্ড</option>
-          <option value="low">কম স্টক (≤{LOW_STOCK})</option>
+          <option value="low">কম স্টক</option>
         </NativeSelect>
       </SearchForm>
 
@@ -124,35 +147,46 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
           <TableBody>
             {products.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={8} className="text-muted-foreground py-10 text-center">
                   {q || category || status ? "কোনো পণ্য মেলেনি" : "এখনো কোনো পণ্য নেই"}
                 </TableCell>
               </TableRow>
             ) : (
               products.map((p) => {
-                const stock = p.variants.reduce((s, v) => s + v.stock, 0);
-                const low = p.variants.some((v) => v.stock <= LOW_STOCK);
+                const live = p.variants.filter((v) => v.isActive);
+                const stock = live.reduce((s, v) => s + v.stock, 0);
+                const low = live.some(isLowStock);
                 return (
                   <TableRow key={p.id}>
                     <TableCell>
                       {p.images[0] ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.images[0].url} alt="" className="size-12 rounded border object-cover" />
+                        <img
+                          src={p.images[0].url}
+                          alt=""
+                          className="size-12 rounded border object-cover"
+                        />
                       ) : (
-                        <div className="size-12 rounded border bg-muted" />
+                        <div className="bg-muted size-12 rounded border" />
                       )}
                     </TableCell>
                     <TableCell>
                       <div className="font-medium">{p.name}</div>
-                      {p.nameBn ? <div className="text-xs text-muted-foreground">{p.nameBn}</div> : null}
-                      <div className="text-xs text-muted-foreground">{p.variants.length}টি ভ্যারিয়েন্ট</div>
+                      {p.nameBn ? (
+                        <div className="text-muted-foreground text-xs">{p.nameBn}</div>
+                      ) : null}
+                      <div className="text-muted-foreground text-xs">
+                        {p.type === "SIMPLE" ? "সিম্পল" : `${p.variants.length}টি ভ্যারিয়েন্ট`}
+                      </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{p.category.name}</TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       {p.salePrice ? (
                         <>
                           <div className="font-medium">{formatBDT(p.salePrice)}</div>
-                          <div className="text-xs text-muted-foreground line-through">{formatBDT(p.basePrice)}</div>
+                          <div className="text-muted-foreground text-xs line-through">
+                            {formatBDT(p.basePrice)}
+                          </div>
                         </>
                       ) : (
                         formatBDT(p.basePrice)
@@ -163,7 +197,12 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
                     </TableCell>
                     <TableCell>
                       {canEdit ? (
-                        <ProductFlagSwitch id={p.id} flag="isActive" value={p.isActive} label="স্টোরে চালু" />
+                        <ProductFlagSwitch
+                          id={p.id}
+                          flag="isActive"
+                          value={p.isActive}
+                          label="স্টোরে চালু"
+                        />
                       ) : p.isActive ? (
                         "হ্যাঁ"
                       ) : (
@@ -172,7 +211,12 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {canEdit ? (
-                        <ProductFlagSwitch id={p.id} flag="isFeatured" value={p.isFeatured} label="ফিচার্ড" />
+                        <ProductFlagSwitch
+                          id={p.id}
+                          flag="isFeatured"
+                          value={p.isFeatured}
+                          label="ফিচার্ড"
+                        />
                       ) : p.isFeatured ? (
                         "হ্যাঁ"
                       ) : (
@@ -210,7 +254,9 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
         page={page}
         total={total}
         pageSize={PAGE_SIZE}
-        searchParams={Object.fromEntries(Object.entries({ q, category, status }).filter(([, v]) => v))}
+        searchParams={Object.fromEntries(
+          Object.entries({ q, category, status }).filter(([, v]) => v),
+        )}
       />
     </>
   );

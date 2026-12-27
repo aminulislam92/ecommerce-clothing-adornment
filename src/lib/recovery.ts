@@ -51,6 +51,8 @@ export async function scanAbandonedCarts(delayMinutes: number) {
               color: true,
               size: true,
               price: true,
+              salePrice: true,
+              label: true,
               product: { select: { name: true, nameBn: true, basePrice: true, salePrice: true } },
             },
           },
@@ -83,10 +85,7 @@ export async function scanAbandonedCarts(delayMinutes: number) {
         title: p.nameBn || p.name,
         variantInfo: variantLabel(i.variant),
         quantity: i.quantity,
-        price: unitPrice(i.variant.price === null ? null : Number(i.variant.price), {
-          basePrice: Number(p.basePrice),
-          salePrice: p.salePrice === null ? null : Number(p.salePrice),
-        }),
+        price: unitPrice(i.variant, p),
       };
     });
     await prisma.incompleteCheckout.create({

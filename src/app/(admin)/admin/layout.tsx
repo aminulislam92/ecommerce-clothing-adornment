@@ -17,6 +17,7 @@ const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/returns", label: "রিটার্ন", permission: "orders:view" },
   { href: "/admin/products", label: "পণ্য", permission: "products:view" },
   { href: "/admin/categories", label: "ক্যাটাগরি", permission: "products:edit" },
+  { href: "/admin/attributes", label: "অ্যাট্রিবিউট", permission: "products:edit" },
   { href: "/admin/brands", label: "ব্র্যান্ড", permission: "products:edit" },
   { href: "/admin/customers", label: "কাস্টমার", permission: "customers:view" },
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },

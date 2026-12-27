@@ -4,12 +4,16 @@ import { updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
 import { uniqueSlug } from "@/lib/slug";
+import { unitPrice } from "@/lib/pricing";
 import { nestedValidationError, type ActionResult } from "@/lib/action-result";
 import { productSchema, type ProductInput } from "@/validations/catalog";
 
 const CATALOG_TAG = "catalog";
 
-export async function saveProduct(id: string | null, input: ProductInput): Promise<ActionResult<{ id: string }>> {
+export async function saveProduct(
+  id: string | null,
+  input: ProductInput,
+): Promise<ActionResult<{ id: string }>> {
   await requirePermission("products:edit");
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return nestedValidationError(parsed.error);
@@ -20,12 +24,17 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
     prisma.category.findUnique({ where: { id: d.categoryId }, select: { id: true } }),
     d.brandId ? prisma.brand.findUnique({ where: { id: d.brandId }, select: { id: true } }) : null,
   ]);
-  if (!category) return { ok: false, error: "", fieldErrors: { categoryId: ["ক্যাটাগরি পাওয়া যায়নি"] } };
-  if (d.brandId && !brand) return { ok: false, error: "", fieldErrors: { brandId: ["ব্র্যান্ড পাওয়া যায়নি"] } };
+  if (!category)
+    return { ok: false, error: "", fieldErrors: { categoryId: ["ক্যাটাগরি পাওয়া যায়নি"] } };
+  if (d.brandId && !brand)
+    return { ok: false, error: "", fieldErrors: { brandId: ["ব্র্যান্ড পাওয়া যায়নি"] } };
 
   // এডিটে শুধু এই পণ্যেরই ভ্যারিয়েন্ট id গ্রহণযোগ্য
   if (id) {
-    const own = await prisma.productVariant.findMany({ where: { productId: id }, select: { id: true } });
+    const own = await prisma.productVariant.findMany({
+      where: { productId: id },
+      select: { id: true },
+    });
     const ownIds = new Set(own.map((v) => v.id));
     if (d.variants.some((v) => v.id && !ownIds.has(v.id))) {
       return { ok: false, error: "ভ্যারিয়েন্টের তথ্য মিলছে না — পেজ রিফ্রেশ করে আবার চেষ্টা করুন" };
@@ -41,21 +50,93 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
   if (clash.length) {
     const fieldErrors: Record<string, string[]> = {};
     d.variants.forEach((v, i) => {
-      if (clash.some((c) => c.sku === v.sku.toUpperCase())) fieldErrors[`variants.${i}.sku`] = ["এই SKU অন্য পণ্যে আছে"];
+      if (clash.some((c) => c.sku === v.sku.toUpperCase()))
+        fieldErrors[`variants.${i}.sku`] = ["এই SKU অন্য পণ্যে আছে"];
     });
     return { ok: false, error: "কিছু SKU অন্য পণ্যে ব্যবহৃত", fieldErrors };
   }
 
   const slug = d.slug
     ? d.slug
-    : await uniqueSlug(d.name, async (s) => !!(await prisma.product.findFirst({ where: { slug: s, NOT: { id: id ?? "" } } })));
-  const slugTaken = await prisma.product.findFirst({ where: { slug, NOT: { id: id ?? "" } }, select: { id: true } });
+    : await uniqueSlug(
+        d.name,
+        async (s) =>
+          !!(await prisma.product.findFirst({ where: { slug: s, NOT: { id: id ?? "" } } })),
+      );
+  const slugTaken = await prisma.product.findFirst({
+    where: { slug, NOT: { id: id ?? "" } },
+    select: { id: true },
+  });
   if (slugTaken) return { ok: false, error: "", fieldErrors: { slug: ["এই স্লাগ আগেই ব্যবহৃত"] } };
 
-  // স্টোরফ্রন্টের জন্য: সর্বনিম্ন বিক্রয়মূল্য ও মোট স্টক
-  const effective = d.salePrice ?? d.basePrice;
-  const minPrice = Math.min(...d.variants.map((v) => Number(v.price ?? effective))).toFixed(2);
-  const totalStock = d.variants.reduce((sum, v) => sum + v.stock, 0);
+  // অ্যাট্রিবিউট ও মান সত্যিই আছে কিনা, আর মান সেই অ্যাট্রিবিউটেরই কিনা
+  const attrs = d.type === "SIMPLE" ? [] : d.attributes;
+  const attrRows = attrs.length
+    ? await prisma.attribute.findMany({
+        where: { id: { in: attrs.map((a) => a.attributeId) } },
+        select: {
+          id: true,
+          slug: true,
+          values: { select: { id: true, value: true } },
+        },
+      })
+    : [];
+  const attrById = new Map(attrRows.map((a) => [a.id, a]));
+  for (const [i, a] of attrs.entries()) {
+    const row = attrById.get(a.attributeId);
+    const known = new Set(row?.values.map((v) => v.id));
+    if (!row || a.valueIds.some((v) => !known.has(v))) {
+      return {
+        ok: false,
+        error: "অ্যাট্রিবিউটের তথ্য মিলছে না — পেজ রিফ্রেশ করে আবার চেষ্টা করুন",
+        fieldErrors: { [`attributes.${i}.attributeId`]: ["পাওয়া যায়নি"] },
+      };
+    }
+  }
+  const valueText = new Map(attrRows.flatMap((a) => a.values.map((v) => [v.id, v.value] as const)));
+
+  // ভ্যারিয়েন্টের ছবি শুধু এই পণ্যের ছবিগুলোর একটি
+  const imageUrls = new Set(d.images.map((i) => i.url));
+  const variants = d.variants.map((v, position) => {
+    const options = attrs.map((a) => ({
+      attributeId: a.attributeId,
+      valueId: v.options[a.attributeId]!,
+      slug: attrById.get(a.attributeId)!.slug,
+      text: valueText.get(v.options[a.attributeId]!)!,
+    }));
+    const pick = (slug: string) => options.find((o) => o.slug === slug)?.text ?? null;
+    const label =
+      options.map((o) => (o.slug === "size" ? `সাইজ ${o.text}` : o.text)).join(", ") || null;
+    return {
+      id: v.id,
+      options,
+      data: {
+        size: pick("size"),
+        color: pick("color"),
+        label,
+        sku: v.sku.toUpperCase(),
+        price: v.price,
+        salePrice: v.salePrice,
+        costPrice: v.costPrice,
+        barcode: v.barcode || null,
+        stock: v.stock,
+        lowStockAt: v.lowStockAt,
+        weight: v.weight,
+        image: v.image && imageUrls.has(v.image) ? v.image : null,
+        isActive: d.type === "SIMPLE" ? true : v.isActive,
+        position,
+      },
+    };
+  });
+
+  // স্টোরফ্রন্টের জন্য: চালু ভ্যারিয়েন্টের দামের রেঞ্জ ও মোট স্টক
+  const live = variants.filter((v) => v.data.isActive);
+  if (live.length === 0)
+    return { ok: false, error: "", fieldErrors: { variants: ["অন্তত একটি ভ্যারিয়েন্ট চালু রাখুন"] } };
+  const prices = live.map((v) => unitPrice(v.data, d));
+  const minPrice = Math.min(...prices).toFixed(2);
+  const maxPrice = Math.max(...prices).toFixed(2);
+  const totalStock = live.reduce((sum, v) => sum + v.data.stock, 0);
 
   const fields = {
     name: d.name,
@@ -69,46 +150,66 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
     brandId: d.brandId || null,
     isActive: d.isActive,
     isFeatured: d.isFeatured,
+    type: d.type,
     minPrice,
+    maxPrice,
     totalStock,
   };
-  const images = d.images.map((img, position) => ({ url: img.url, alt: img.alt || null, position }));
-  const variantData = (v: (typeof d.variants)[number]) => ({
-    size: v.size || null,
-    color: v.color || null,
-    sku: v.sku.toUpperCase(),
-    price: v.price,
-    stock: v.stock,
-  });
+  const images = d.images.map((img, position) => ({
+    url: img.url,
+    alt: img.alt || null,
+    position,
+  }));
 
   const productId = await prisma.$transaction(async (tx) => {
-    if (!id) {
+    let pid = id;
+    if (!pid) {
       const created = await tx.product.create({
-        data: {
-          ...fields,
-          images: { create: images },
-          variants: { create: d.variants.map(variantData) },
-        },
+        data: { ...fields, images: { create: images } },
       });
-      return created.id;
+      pid = created.id;
+    } else {
+      await tx.product.update({ where: { id: pid }, data: fields });
+      await tx.productImage.deleteMany({ where: { productId: pid } });
+      if (images.length)
+        await tx.productImage.createMany({ data: images.map((i) => ({ ...i, productId: pid! })) });
+      // ফর্ম থেকে বাদ পড়া ভ্যারিয়েন্ট মুছুন — পুরোনো অর্ডারে নাম/দাম স্ন্যাপশট থাকায় অর্ডার ঠিক থাকে
+      const keepIds = variants.flatMap((v) => (v.id ? [v.id] : []));
+      await tx.productVariant.deleteMany({ where: { productId: pid, id: { notIn: keepIds } } });
+      // SKU অদলবদলে unique সংঘর্ষ এড়াতে আগে অস্থায়ী SKU
+      for (const v of variants.filter((v) => v.id)) {
+        await tx.productVariant.update({ where: { id: v.id }, data: { sku: `TMP-${v.id}` } });
+      }
     }
 
-    await tx.product.update({ where: { id }, data: fields });
-    await tx.productImage.deleteMany({ where: { productId: id } });
-    if (images.length) await tx.productImage.createMany({ data: images.map((i) => ({ ...i, productId: id })) });
+    await tx.productAttribute.deleteMany({ where: { productId: pid } });
+    if (attrs.length)
+      await tx.productAttribute.createMany({
+        data: attrs.map((a, position) => ({
+          productId: pid!,
+          attributeId: a.attributeId,
+          position,
+        })),
+      });
 
-    // ফর্ম থেকে বাদ পড়া ভ্যারিয়েন্ট মুছুন — পুরোনো অর্ডারে নাম/দাম স্ন্যাপশট থাকায় অর্ডার ঠিক থাকে
-    const keepIds = d.variants.flatMap((v) => (v.id ? [v.id] : []));
-    await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: keepIds } } });
-    // SKU অদলবদলে unique সংঘর্ষ এড়াতে আগে অস্থায়ী SKU
-    for (const v of d.variants.filter((v) => v.id)) {
-      await tx.productVariant.update({ where: { id: v.id }, data: { sku: `TMP-${v.id}` } });
+    const options: { variantId: string; attributeId: string; valueId: string }[] = [];
+    for (const v of variants) {
+      const saved = v.id
+        ? await tx.productVariant.update({
+            where: { id: v.id },
+            data: v.data,
+            select: { id: true },
+          })
+        : await tx.productVariant.create({
+            data: { ...v.data, productId: pid },
+            select: { id: true },
+          });
+      for (const o of v.options)
+        options.push({ variantId: saved.id, attributeId: o.attributeId, valueId: o.valueId });
     }
-    for (const v of d.variants) {
-      if (v.id) await tx.productVariant.update({ where: { id: v.id }, data: variantData(v) });
-      else await tx.productVariant.create({ data: { ...variantData(v), productId: id } });
-    }
-    return id;
+    await tx.variantOption.deleteMany({ where: { variant: { productId: pid } } });
+    if (options.length) await tx.variantOption.createMany({ data: options });
+    return pid;
   });
 
   updateTag(CATALOG_TAG);
