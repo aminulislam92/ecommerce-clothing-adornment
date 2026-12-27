@@ -77,7 +77,12 @@ function checkOrder(v: OrderFields, ctx: z.RefinementCtx) {
 }
 
 export const manualOrderSchema = z
-  .object({ ...orderFields, source: z.enum(MANUAL_SOURCES) })
+  .object({
+    ...orderFields,
+    source: z.enum(MANUAL_SOURCES),
+    // কাস্টমারের বদলের (OrderReturn) নতুন অর্ডার হলে
+    exchangeFor: z.string().max(40).optional(),
+  })
   .superRefine(checkOrder);
 export type ManualOrderInput = z.input<typeof manualOrderSchema>;
 

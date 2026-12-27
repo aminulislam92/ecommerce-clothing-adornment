@@ -179,6 +179,30 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
         },
       });
       await linkOrderStock(tx, moved, order.id);
+      if (data.exchangeFor) {
+        // বদলের অর্ডার — ফেরতের সাথে জোড়া; পণ্য আগেই হাতে এসে থাকলে ফেরতটা শেষ
+        const ret = await tx.orderReturn.findFirst({
+          where: { id: data.exchangeFor, type: "EXCHANGE", exchangeOrderId: null },
+          select: { id: true, status: true, number: true },
+        });
+        if (ret) {
+          await tx.orderReturn.update({
+            where: { id: ret.id },
+            data: {
+              exchangeOrderId: order.id,
+              ...(ret.status === "RECEIVED" ? { status: "CLOSED" } : {}),
+            },
+          });
+          await tx.orderActivity.create({
+            data: {
+              orderId: order.id,
+              kind: "NOTE",
+              message: `বদলের অর্ডার — ${ret.number}`,
+              userId: user.id,
+            },
+          });
+        }
+      }
       return order.id;
     });
   } catch (e) {

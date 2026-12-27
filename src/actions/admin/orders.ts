@@ -15,14 +15,29 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
   return changeStatus(id, status, null);
 }
 
-/** ফেরত পার্সেল হাতে পেলে — ভালো থাকলে স্টকে, নষ্ট হলে স্টকে না তুলে */
-export async function receiveReturn(id: string, damaged: boolean): Promise<ActionResult> {
-  return changeStatus(
+/** ফেরত পার্সেল হাতে পেলে — ভালো থাকলে স্টকে, নষ্ট হলে স্টকে না তুলে; কুরিয়ারের ফেরত চার্জ লাভ-ক্ষতিতে যায় */
+export async function receiveReturn(
+  id: string,
+  damaged: boolean,
+  returnCharge?: number,
+): Promise<ActionResult> {
+  const charge = Number(returnCharge ?? 0);
+  if (!Number.isFinite(charge) || charge < 0 || charge > 100_000)
+    return { ok: false, error: "ফেরত চার্জ সঠিক দিন" };
+  const res = await changeStatus(
     id,
     "RETURNED",
-    damaged ? "পার্সেল ক্ষতিগ্রস্ত — স্টকে তোলা হয়নি" : null,
+    [
+      damaged ? "পার্সেল ক্ষতিগ্রস্ত — স্টকে তোলা হয়নি" : null,
+      charge ? `কুরিয়ারের ফেরত চার্জ ৳${charge}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || null,
     !damaged,
   );
+  if (res.ok && charge)
+    await prisma.order.update({ where: { id }, data: { returnCharge: charge.toFixed(2) } });
+  return res;
 }
 
 async function changeStatus(
