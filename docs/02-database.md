@@ -217,3 +217,11 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - বাকি = ORDERED/PARTIAL/RECEIVED ক্রয়ের মোট − পরিশোধ; আংশিক ক্রয় "বন্ধ" করলে মোট = এসে পৌঁছানো মালের দাম
 - নতুন অনুমতি: `purchases:manage`, `inventory:manage` (ম্যানেজার, অ্যাডমিন)
 
+### migration — `20261227200000_customer_returns`
+- `OrderReturn` (number `RT-YYMMDD-XXXX`, orderId, type RETURN/EXCHANGE, status REQUESTED/RECEIVED/CLOSED/CANCELLED, reason SIZE/DAMAGED/WRONG_ITEM/NOT_AS_DESCRIBED/CHANGED_MIND/OTHER, note, shippingCost, refundAmount, refundMethod, refundedAt, exchangeOrderId, receivedAt, createdById)
+- `OrderReturnItem` (orderItemId, variantId, title/label স্ন্যাপশট, quantity, unitPrice, condition RESELLABLE/DAMAGED)
+- `Order.returnCharge` — কুরিয়ার ফেরতের চার্জ (রিসিভের সময় লেখা)
+- শুধু DELIVERED অর্ডারে; একই লাইন অর্ডারের পরিমাণের বেশি ফেরত নয় (বাতিলগুলো বাদে গুনে)
+- হাতে এলে ভালোগুলো স্টকে (খাতায় RETURN, refId = ফেরত, নোটে RT নম্বর), নষ্টগুলো ওঠে না
+- বদল: নতুন অর্ডার `?exchange=` দিয়ে তুললে `exchangeOrderId` বসে; পণ্য হাতে আসা + নতুন অর্ডার দুটো হলে CLOSED। ফেরত: টাকা ফেরত (একবার, অর্ডারের মোটের বেশি নয়) + হাতে আসা হলে CLOSED
+

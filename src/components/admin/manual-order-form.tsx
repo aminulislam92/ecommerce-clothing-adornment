@@ -74,9 +74,12 @@ export function ManualOrderForm({
   rates,
   edit,
   prefill,
+  exchangeFor,
 }: {
   rates: DeliveryRates;
   edit?: OrderFormInitial;
+  // কাস্টমারের বদলের নতুন অর্ডার — সেভ হলে ফেরতের সাথে জোড়া লাগে
+  exchangeFor?: string;
   // অসম্পূর্ণ চেকআউট থেকে নতুন অর্ডার — আগে থেকে পূরণ, কিন্তু নতুন অর্ডার হিসেবেই সেভ
   prefill?: Partial<OrderFormInitial>;
 }) {
@@ -186,7 +189,7 @@ export function ManualOrderForm({
       };
       const res = edit
         ? await updateOrder(edit.orderId, { ...input, source })
-        : await createManualOrder(input);
+        : await createManualOrder({ ...input, exchangeFor });
       // সফল হলে সার্ভার নিজেই অর্ডারের পেজে নিয়ে যায়
       if (res && !res.ok) {
         setErrors(res.fieldErrors ?? {});

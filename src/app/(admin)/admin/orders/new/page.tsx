@@ -32,7 +32,11 @@ async function Form({
   await requirePermission("orders:update");
   const sp = await searchParams;
   const from = typeof sp.from === "string" ? sp.from.slice(0, 40) : null;
-  const [site, prefill] = await Promise.all([getSite(), from ? draftPrefill(from) : null]);
+  const exchange = typeof sp.exchange === "string" ? sp.exchange.slice(0, 40) : null;
+  const [site, prefill] = await Promise.all([
+    getSite(),
+    exchange ? exchangePrefill(exchange) : from ? draftPrefill(from) : null,
+  ]);
   return (
     <ManualOrderForm
       rates={{
@@ -41,6 +45,7 @@ async function Form({
         deliveryOutsideDhaka: site.deliveryOutsideDhaka,
       }}
       prefill={prefill ?? undefined}
+      exchangeFor={exchange && prefill ? exchange : undefined}
     />
   );
 }
@@ -64,5 +69,32 @@ async function draftPrefill(id: string): Promise<Partial<OrderFormInitial> | nul
         return v ? { ...v, quantity: i.quantity, unitPrice: v.price } : null;
       })
       .filter((l): l is NonNullable<typeof l> => !!l),
+  };
+}
+
+/** কাস্টমারের বদল — আগের অর্ডারের ঠিকানা দিয়ে নতুন অর্ডার, পণ্য মালিক বাছাই করেন */
+async function exchangePrefill(id: string): Promise<Partial<OrderFormInitial> | null> {
+  const r = await prisma.orderReturn.findUnique({
+    where: { id },
+    include: { order: true },
+  });
+  if (!r || r.type !== "EXCHANGE" || r.exchangeOrderId || r.status === "CANCELLED") return null;
+  const o = r.order;
+  const addr = o.shippingAddress as { districtEn?: string; area?: string; address?: string };
+  return {
+    source: o.source === "WEBSITE" ? "PHONE" : (o.source as OrderFormInitial["source"]),
+    phone: o.customerPhone,
+    name: o.customerName,
+    district: addr.districtEn ?? "",
+    dhakaArea:
+      o.deliveryZone === "INSIDE_DHAKA"
+        ? "city"
+        : o.deliveryZone === "SUB_DHAKA" && addr.districtEn === "Dhaka"
+          ? "outskirts"
+          : "",
+    area: addr.area ?? "",
+    address: addr.address ?? "",
+    note: `বদল — ${r.number} (আগের অর্ডার ${o.orderNumber})`,
+    lines: [],
   };
 }

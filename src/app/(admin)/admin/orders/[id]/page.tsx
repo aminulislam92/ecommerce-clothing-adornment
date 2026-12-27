@@ -13,6 +13,7 @@ import { ZONE_LABEL } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusChanger } from "@/components/admin/order-status-changer";
+import { RETURN_STATUS_LABEL, RETURN_TONE } from "@/lib/returns";
 import { OrderNoteForm } from "@/components/admin/order-note-form";
 import { PaymentForm, RemovePaymentButton } from "@/components/admin/payment-form";
 import { PAYMENT_LABEL, isGeneratedTranId } from "@/lib/payments";
@@ -88,6 +89,10 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
       createdBy: { select: { name: true } },
       activity: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
       courierEvents: { orderBy: { createdAt: "desc" }, take: 20 },
+      returns: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, number: true, type: true, status: true },
+      },
       payments: { orderBy: { createdAt: "desc" } },
     },
   });
@@ -178,6 +183,34 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
       {can(user.role, "orders:update") ? (
         <Card title="অবস্থা বদলান">
           <OrderStatusChanger id={order.id} next={NEXT_STATUS[order.status]} />
+        </Card>
+      ) : null}
+
+      {order.returns.length || (canUpdate && order.status === "DELIVERED") ? (
+        <Card title="কাস্টমারের ফেরত / বদল">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {order.returns.map((r) => (
+              <Link
+                key={r.id}
+                href={`/admin/returns/${r.id}`}
+                className="flex items-center gap-1.5 rounded-full border px-3 py-1"
+              >
+                <span className="font-mono">{r.number}</span>
+                <span>{r.type === "EXCHANGE" ? "বদল" : "ফেরত"}</span>
+                <span className={cn("rounded-full px-1.5 text-xs", RETURN_TONE[r.status])}>
+                  {RETURN_STATUS_LABEL[r.status]}
+                </span>
+              </Link>
+            ))}
+            {canUpdate && order.status === "DELIVERED" ? (
+              <Link
+                href={`/admin/returns/new?order=${order.id}`}
+                className="bg-primary text-primary-foreground rounded-full px-3 py-1.5 font-medium"
+              >
+                ফেরত / বদল নিন
+              </Link>
+            ) : null}
+          </div>
         </Card>
       ) : null}
 

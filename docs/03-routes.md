@@ -49,7 +49,8 @@
 | `/admin/customers/[phone]` | কাস্টমারের অর্ডার, ব্লক | `customers:view` | ৪ | ✅ |
 | `/admin/pages` | পেজ ও নীতি এডিট | `settings:manage` | ৪ | ✅ |
 | `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ✅ |
-| `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ✅ |
+| `/admin/returns?t=` | কুরিয়ার ফেরত রিসিভ (ফেরত চার্জসহ), কাস্টমারের ফেরত/বদল (`t=customer`), কারণের হিসাব (`t=report`) | `orders:view` | ৪/৮ | ✅ |
+| `/admin/returns/new?order=`, `/admin/returns/[id]` | ডেলিভারির পরে ফেরত/বদল তৈরি; হাতে পাওয়া (ভালো/নষ্ট), টাকা ফেরত, বদলের অর্ডার, বাতিল | `orders:update` | ৮ | ✅ |
 | `/admin/settings/integrations` | কুরিয়ার (Steadfast, Pathao) ও SMS-এর চাবি, webhook URL, সংযোগ পরীক্ষা | `settings:manage` | ৪ | ✅ |
 | `/admin/inbox` | ওমনিচ্যানেল ইনবক্স + AI | `orders:update` | ৭ | ⏳ |
 | `/admin/orders/incomplete` | Incomplete (অ্যাবান্ডনড) চেকআউট | `orders:view` | ৪ | ✅ |
@@ -123,6 +124,7 @@
 | `admin/attributes.ts` | `saveAttribute`, `deleteAttribute`, `addAttributeValue`, `updateAttributeValue`, `deleteAttributeValue`, `reorderAttributeValues` | `products:edit` | ✅ |
 | `admin/stock.ts` | `saveStockSheet` (কেনা দাম + গোনা স্টক — পার্থক্যটা বসে, খাতায় "গণনা") `products:edit`; `adjustStock` (নষ্ট/হারানো/সমন্বয়), `searchStockVariants` `inventory:manage` | — | ✅ |
 | `admin/purchases.ts` | `saveSupplier`, `setSupplierActive`, `searchPurchaseVariants`, `savePurchase`, `receivePurchase`, `closePurchase`, `cancelPurchase`, `addSupplierPayment`, `deleteSupplierPayment` | `purchases:manage` | ✅ |
+| `admin/returns.ts` | `createReturn`, `receiveCustomerReturn`, `recordRefund`, `closeReturn`, `cancelReturn` (+ `orders.ts` `receiveReturn` এ কুরিয়ারের ফেরত চার্জ; `manual-order.ts` এ `exchangeFor`) | `orders:update` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
 | `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
@@ -153,6 +155,7 @@
 | `/admin/purchases/[id]` | এডিট (মাল আসার আগে), মাল বুঝে নেওয়া (আংশিকও), বাকিটা না এলে বন্ধ, বাতিল, সাপ্লায়ারকে টাকা |
 | `/admin/purchases/[id]/print` | ক্রয়ের কাগজ (A4) |
 | `/admin/suppliers`, `/admin/suppliers/[id]` | সাপ্লায়ার — মোট কেনা, দেওয়া, বাকি/অগ্রিম; ক্রয় ও পরিশোধের তালিকা |
+| `/admin/orders/new?exchange=` | বদলের অর্ডার — আগের অর্ডারের কাস্টমার/ঠিকানা বসানো, সেভ হলে বদলের সাথে যুক্ত |
 
 ## মার্কেটিং রুট
 
