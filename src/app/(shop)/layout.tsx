@@ -9,6 +9,7 @@ import {
 } from "@/components/shop/site-chrome";
 import { Tracking } from "@/components/shop/tracking";
 import { getMarketingPublic } from "@/lib/marketing";
+import { connection } from "next/server";
 
 export default function ShopLayout({ children }: LayoutProps<"/">) {
   return (
@@ -38,6 +39,8 @@ export default function ShopLayout({ children }: LayoutProps<"/">) {
 }
 
 async function TrackingSlot() {
+  // প্রতি রিকোয়েস্টে — বিল্ডের সময় ডাটাবেস থাকে না, আর পিক্সেল বদলালে সাথে সাথে খাটে
+  await connection();
   const m = await getMarketingPublic();
   return <Tracking metaPixelId={m.metaPixelId} ga4Id={m.ga4Id} tiktokPixelId={m.tiktokPixelId} />;
 }
