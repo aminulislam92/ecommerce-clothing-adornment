@@ -18,6 +18,7 @@ export type SiteInfo = {
   messenger: string | null; // পেজের ইউজারনেম (পুরনো ডাটায় m.me/<page>)
   primaryColor: string;
   logo: string | null;
+  favicon: string | null;
   address: string | null;
   deliveryInsideDhaka: number;
   deliverySubDhaka: number; // সাভার, গাজীপুর, নারায়ণগঞ্জ, কেরানীগঞ্জ
@@ -76,6 +77,7 @@ export async function getSite(): Promise<SiteInfo> {
     messenger: str(site.messenger),
     primaryColor: str(site.primaryColor) ?? "#B0174F",
     logo: str(site.logo),
+    favicon: str(site.favicon),
     address: str(site.address),
     deliveryInsideDhaka: Number(delivery.insideDhaka ?? 70),
     deliverySubDhaka: Number(delivery.subDhaka ?? 100),

@@ -46,6 +46,7 @@ function Section({
 
 export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) {
   const [logo, setLogo] = useState(initial.logo ?? "");
+  const [favicon, setFavicon] = useState(initial.favicon ?? "");
   const [color, setColor] = useState(initial.primaryColor);
   const [errors, setErrors] = useState<Errors>({});
   const [pending, startTransition] = useTransition();
@@ -55,6 +56,7 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
     const input: SettingsInput = {
       name: s("name"),
       logo,
+      favicon,
       phone: s("phone"),
       whatsapp: s("whatsapp"),
       messenger: s("messenger"),
@@ -113,6 +115,27 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
             <ImageUploader label={logo ? "লোগো বদলান" : "লোগো আপলোড"} onUploaded={setLogo} />
           </div>
           {errors.logo ? <p className="text-destructive text-sm">{errors.logo[0]}</p> : null}
+        </div>
+        <div className="grid gap-2">
+          <Label>ট্যাবের আইকন / Favicon (ঐচ্ছিক — বর্গাকার ছবি, না দিলে লোগো)</Label>
+          <div className="flex flex-wrap items-center gap-3">
+            {favicon ? (
+              <span className="bg-shelf relative inline-flex size-14 items-center justify-center rounded-lg border">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={favicon} alt="আইকন" className="size-8 object-contain" />
+                <button
+                  type="button"
+                  aria-label="আইকন সরান"
+                  onClick={() => setFavicon("")}
+                  className="bg-background absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            ) : null}
+            <ImageUploader label={favicon ? "আইকন বদলান" : "আইকন আপলোড"} onUploaded={setFavicon} />
+          </div>
+          {errors.favicon ? <p className="text-destructive text-sm">{errors.favicon[0]}</p> : null}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field

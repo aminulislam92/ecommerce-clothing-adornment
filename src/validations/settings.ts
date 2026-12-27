@@ -17,6 +17,14 @@ export const settingsSchema = z.object({
       .max(300)
       .regex(/^\/uploads\//, "লোগো আপলোড করুন"),
   ),
+  // ব্রাউজার ট্যাবের ছোট আইকন — না দিলে লোগো, তাও না থাকলে ডিফল্ট
+  favicon: optional(
+    z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^\/uploads\//, "আইকন আপলোড করুন"),
+  ),
   phone: z
     .string()
     .transform(normalizePhone)

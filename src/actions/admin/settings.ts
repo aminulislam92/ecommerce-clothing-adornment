@@ -22,6 +22,7 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
     ...old("site"),
     name: d.name,
     logo: d.logo || null,
+    favicon: d.favicon || null,
     phone: d.phone,
     whatsapp: d.whatsapp,
     messenger: d.messenger,

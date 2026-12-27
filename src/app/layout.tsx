@@ -30,6 +30,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: site.name, template: `%s | ${site.name}` },
     description: `${site.name} — অনলাইনে অর্ডার করুন, সারা দেশে ক্যাশ অন ডেলিভারি`,
+    // সেটিংসের আইকন → লোগো → public/favicon.ico (app/favicon.ico রাখা যাবে না, সেটা এটাকে ঢেকে দেয়)
+    icons: {
+      icon: site.favicon ?? site.logo ?? "/favicon.ico",
+      apple: site.favicon ?? site.logo ?? undefined,
+    },
   };
 }
 
