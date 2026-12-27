@@ -22,6 +22,7 @@ const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/stock", label: "স্টক", permission: "inventory:manage" },
   { href: "/admin/purchases", label: "ক্রয়", permission: "purchases:manage" },
   { href: "/admin/suppliers", label: "সাপ্লায়ার", permission: "purchases:manage" },
+  { href: "/admin/expenses", label: "খরচ", permission: "expenses:manage" },
   { href: "/admin/customers", label: "কাস্টমার", permission: "customers:view" },
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },
   { href: "/admin/reports", label: "রিপোর্ট", permission: "reports:view" },

@@ -5,6 +5,7 @@ import { cleanupIncomplete, scanAbandonedCarts, sendRecoverySms } from "@/lib/re
 import { expireUnpaidOnline } from "@/lib/payment/online";
 import { requestOrigin } from "@/lib/request-origin";
 import { prisma } from "@/lib/prisma";
+import { applyRecurringExpenses } from "@/lib/expenses";
 
 // cPanel Cron Jobs প্রতি ১৫ মিনিটে ডাকে:  curl -fsS "https://দোকান/api/cron?key=…"
 // চাবি অ্যাডমিন → সেটিংস → মার্কেটিং-এ দেখা যায়।
@@ -28,6 +29,7 @@ async function run(req: NextRequest) {
   await step("abandonedCarts", () => scanAbandonedCarts(m.recovery.delayMinutes));
   await step("recoverySms", () => sendRecoverySms(origin));
   await step("cleanup", () => cleanupIncomplete());
+  await step("recurringExpenses", () => applyRecurringExpenses());
   // সার্ভার ইভেন্টের লগ ৬০ দিন
   await step(
     "eventLog",

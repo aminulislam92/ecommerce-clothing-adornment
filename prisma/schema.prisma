@@ -409,6 +409,9 @@ model Order {
   advancePaid  Decimal @default(0) @db.Decimal(10, 2)
   // কুরিয়ার ফেরত দিলে তাদের চার্জ — দোকানের ক্ষতি, লাভ-ক্ষতিতে যায়
   returnCharge Decimal @default(0) @db.Decimal(10, 2)
+  // লাভ-ক্ষতিতে কোন মাসের বিক্রি — ডেলিভারি/ফেরতের দিন
+  deliveredAt  DateTime?
+  returnedAt   DateTime?
   // ম্যানুয়াল অর্ডার কে তুলেছেন (ওয়েবসাইটের অর্ডারে খালি)
   createdById  String?
   createdBy    User?   @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -431,6 +434,7 @@ model Order {
   tracking    Json?
 
   @@index([status, createdAt])
+  @@index([status, deliveredAt])
   @@index([customerPhone])
   @@index([utmCampaign])
 }
@@ -808,4 +812,49 @@ model OrderReturnItem {
 
   @@index([returnId])
   @@index([orderItemId])
+}
+
+// ---- খরচ ----
+enum ExpenseCategory {
+  ADS
+  RENT
+  SALARY
+  PACKAGING
+  COURIER
+  UTILITY
+  OTHER
+}
+
+model Expense {
+  id          String            @id @default(cuid())
+  date        DateTime          @db.Date
+  category    ExpenseCategory
+  amount      Decimal           @db.Decimal(10, 2)
+  note        String?
+  // বিজ্ঞাপনের খরচ কোন ক্যাম্পেইনের (utm_campaign-এর সাথে মেলে)
+  campaign    String?
+  receipt     String?
+  recurringId String?
+  recurring   RecurringExpense? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  // নিয়মিত খরচ কোন মাসের ("2026-12") — একই মাসে দুবার না বসে
+  period      String?
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([recurringId, period])
+  @@index([date])
+  @@index([category, date])
+}
+
+model RecurringExpense {
+  id         String          @id @default(cuid())
+  category   ExpenseCategory
+  amount     Decimal         @db.Decimal(10, 2)
+  note       String
+  dayOfMonth Int             @default(1)
+  startMonth String // "2026-12"
+  isActive   Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  expenses   Expense[]
 }

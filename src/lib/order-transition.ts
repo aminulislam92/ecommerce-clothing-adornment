@@ -40,6 +40,9 @@ export async function transitionOrder(opts: {
         where: { id: order.id, status: order.status },
         data: {
           status: opts.next,
+          // লাভ-ক্ষতিতে কোন মাসের হিসাব
+          ...(opts.next === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+          ...(opts.next === "RETURNED" ? { returnedAt: new Date() } : {}),
           ...(opts.next === "DELIVERED" && order.paymentMethod === "COD"
             ? { paymentStatus: "PAID" }
             : {}),

@@ -6,7 +6,8 @@ import { saveImage } from "@/lib/uploads";
 // POST multipart/form-data, ফিল্ড "file" → { url }
 export async function POST(request: Request) {
   const user = await getCurrentUser();
-  if (!user || !can(user.role, "products:edit")) {
+  // পণ্যের ছবি, আর খরচের রসিদ
+  if (!user || !(can(user.role, "products:edit") || can(user.role, "expenses:manage"))) {
     return NextResponse.json({ error: "অনুমতি নেই" }, { status: 403 });
   }
 

@@ -225,3 +225,10 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - হাতে এলে ভালোগুলো স্টকে (খাতায় RETURN, refId = ফেরত, নোটে RT নম্বর), নষ্টগুলো ওঠে না
 - বদল: নতুন অর্ডার `?exchange=` দিয়ে তুললে `exchangeOrderId` বসে; পণ্য হাতে আসা + নতুন অর্ডার দুটো হলে CLOSED। ফেরত: টাকা ফেরত (একবার, অর্ডারের মোটের বেশি নয়) + হাতে আসা হলে CLOSED
 
+
+### migration — `20261228010000_expenses`
+- `Expense` (date `@db.Date`, category ADS/RENT/SALARY/PACKAGING/COURIER/UTILITY/OTHER, amount, note, campaign — বিজ্ঞাপনে utm_campaign-এর সাথে মেলে, receipt ছবি, recurringId + period "YYYY-MM" ইউনিক)
+- `RecurringExpense` (category, amount, note, dayOfMonth ১–২৮, startMonth, isActive) — খরচের পাতা, লাভ-ক্ষতি আর ক্রন খুললে দিন পেরোনো মাসেরটা বসে (বড়জোর ১২ মাস পেছনে, দুবার নয়)
+- `Order.deliveredAt`, `Order.returnedAt` — অবস্থা বদলের সময় বসে; পুরনো অর্ডারে ইতিহাস থেকে (না পেলে updatedAt)
+- নতুন অনুমতি: `expenses:manage`, `reports:profit` (ম্যানেজার, অ্যাডমিন)
+- লাভ-ক্ষতি (`lib/profit.ts`): বিক্রি = মাসে ডেলিভারি হওয়া অর্ডারের মোট; − টাকা ফেরত − কেনা দাম (OrderItem.unitCost) + ফেরত এসে স্টকে ওঠা মালের কেনা দাম = মোট লাভ; − কুরিয়ার ফেরত চার্জ − কাস্টমারের ফেরত আনার খরচ − নষ্ট/হারানো মাল (এখনকার কেনা দামে) − খরচ = নিট লাভ

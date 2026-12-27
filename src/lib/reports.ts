@@ -152,6 +152,8 @@ export type StockGroup = {
   outOfStock: number;
   stock: number;
   value: number; // বিক্রয়মূল্যে স্টকের দাম
+  costValue: number; // কেনা দামে (যেগুলোর জানা)
+  noCost: number; // কেনা দাম নেই এমন পিস
 };
 
 export async function stockReport(by: "category" | "brand") {
@@ -163,6 +165,8 @@ export async function stockReport(by: "category" | "brand") {
       out: bigint;
       stock: bigint | null;
       value: unknown;
+      cost: unknown;
+      nocost: bigint | null;
     }[]
   >`
     SELECT ${by === "category" ? prismaRawCategory : prismaRawBrand} AS name,
@@ -170,12 +174,14 @@ export async function stockReport(by: "category" | "brand") {
            COUNT(v.id) AS variants,
            COUNT(v.id) FILTER (WHERE v.stock <= 0) AS out,
            COALESCE(SUM(GREATEST(v.stock, 0)), 0) AS stock,
-           COALESCE(SUM(GREATEST(v.stock, 0) * COALESCE(v.price, p."salePrice", p."basePrice")), 0) AS value
+           COALESCE(SUM(GREATEST(v.stock, 0) * COALESCE(v."salePrice", v.price, p."salePrice", p."basePrice")), 0) AS value,
+           COALESCE(SUM(GREATEST(v.stock, 0) * v."costPrice"), 0) AS cost,
+           COALESCE(SUM(GREATEST(v.stock, 0)) FILTER (WHERE v."costPrice" IS NULL), 0) AS nocost
     FROM "ProductVariant" v
     JOIN "Product" p ON p.id = v."productId"
     LEFT JOIN "Category" c ON c.id = p."categoryId"
     LEFT JOIN "Brand" b ON b.id = p."brandId"
-    WHERE p."isActive" = true
+    WHERE p."isActive" = true AND v."isActive" = true
     GROUP BY 1
     ORDER BY value DESC`;
   const groups: StockGroup[] = rows.map((r) => ({
@@ -185,6 +191,8 @@ export async function stockReport(by: "category" | "brand") {
     outOfStock: n(r.out),
     stock: n(r.stock),
     value: n(r.value),
+    costValue: n(r.cost),
+    noCost: n(r.nocost),
   }));
   return {
     groups,
@@ -195,9 +203,100 @@ export async function stockReport(by: "category" | "brand") {
         outOfStock: t.outOfStock + g.outOfStock,
         stock: t.stock + g.stock,
         value: t.value + g.value,
+        costValue: t.costValue + g.costValue,
+        noCost: t.noCost + g.noCost,
       }),
-      { products: 0, variants: 0, outOfStock: 0, stock: 0, value: 0 },
+      { products: 0, variants: 0, outOfStock: 0, stock: 0, value: 0, costValue: 0, noCost: 0 },
     ),
+  };
+}
+
+// ---------- ভ্যারিয়েন্ট ধরে স্টকের পরামর্শ ----------
+export type StockLine = {
+  variantId: string;
+  productId: string;
+  name: string;
+  label: string | null;
+  sku: string;
+  stock: number;
+  lowAt: number;
+  sold30: number;
+  daysLeft: number | null; // বিক্রি না থাকলে null
+  suggest: number; // ৩০ দিন চলার মতো আনতে কত লাগবে
+  lastSale: Date | null;
+  costValue: number | null;
+};
+
+const SALE_DAYS = 30;
+const COVER_DAYS = 30;
+export const DEAD_DAYS = 60;
+
+/** কম/শেষ স্টক, কতদিন চলবে আর কত আনতে হবে, আর অনেকদিন বিক্রি নেই এমন মাল */
+export async function stockInsights(now = Date.now()) {
+  const since = new Date(now - SALE_DAYS * 864e5);
+  const rows = await prisma.$queryRaw<
+    {
+      id: string;
+      productId: string;
+      name: string;
+      label: string | null;
+      sku: string;
+      stock: number;
+      lowAt: number | null;
+      cost: unknown;
+      sold: bigint | null;
+      lastSale: Date | null;
+      created: Date;
+    }[]
+  >`
+    SELECT v.id, p.id AS "productId", p.name, v.label, v.sku, v.stock, v."lowStockAt" AS "lowAt",
+           v."costPrice" AS cost, p."createdAt" AS created,
+           (SELECT SUM(i.quantity) FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+             WHERE i."variantId" = v.id AND o."createdAt" >= ${since}
+               AND o.status NOT IN ('CANCELLED', 'RETURN_PENDING', 'RETURNED')) AS sold,
+           (SELECT MAX(o."createdAt") FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+             WHERE i."variantId" = v.id AND o.status <> 'CANCELLED') AS "lastSale"
+    FROM "ProductVariant" v JOIN "Product" p ON p.id = v."productId"
+    WHERE p."isActive" = true AND v."isActive" = true`;
+  const lines: (StockLine & { created: Date })[] = rows.map((r) => {
+    const sold30 = n(r.sold);
+    const rate = sold30 / SALE_DAYS;
+    const stock = Math.max(0, r.stock);
+    return {
+      variantId: r.id,
+      productId: r.productId,
+      name: r.name,
+      label: r.label,
+      sku: r.sku,
+      stock,
+      lowAt: r.lowAt ?? 5,
+      sold30,
+      daysLeft: rate > 0 ? Math.floor(stock / rate) : null,
+      suggest: rate > 0 ? Math.max(0, Math.ceil(rate * COVER_DAYS) - stock) : 0,
+      lastSale: r.lastSale,
+      costValue: r.cost === null ? null : stock * n(r.cost),
+      created: r.created,
+    };
+  });
+  const deadBefore = now - DEAD_DAYS * 864e5;
+  return {
+    // শেষ — আগে যেগুলো বেশি বিক্রি হয়
+    out: lines.filter((l) => l.stock === 0).sort((a, b) => b.sold30 - a.sold30),
+    // কম — সীমার নিচে, অথবা দুই সপ্তাহের কম চলবে
+    low: lines
+      .filter(
+        (l) => l.stock > 0 && (l.stock <= l.lowAt || (l.daysLeft !== null && l.daysLeft < 14)),
+      )
+      .sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999) || a.stock - b.stock),
+    // অনেকদিন বিক্রি নেই — পণ্যটা অন্তত ৬০ দিন পুরনো
+    dead: lines
+      .filter(
+        (l) =>
+          l.stock > 0 &&
+          l.created.getTime() < deadBefore &&
+          (!l.lastSale || l.lastSale.getTime() < deadBefore),
+      )
+      .sort((a, b) => (b.costValue ?? 0) - (a.costValue ?? 0) || b.stock - a.stock),
   };
 }
 

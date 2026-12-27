@@ -20,6 +20,9 @@ const PERMISSIONS = {
   // ক্রয়, সাপ্লায়ার ও স্টক সমন্বয়
   "purchases:manage": ["MANAGER", "ADMIN"],
   "inventory:manage": ["MANAGER", "ADMIN"],
+  // খরচ লেখা ও লাভ-ক্ষতির হিসাব
+  "expenses:manage": ["MANAGER", "ADMIN"],
+  "reports:profit": ["MANAGER", "ADMIN"],
 } as const satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -47,6 +50,8 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "users:manage": "ইউজার নিয়ন্ত্রণ",
   "purchases:manage": "ক্রয় ও সাপ্লায়ার",
   "inventory:manage": "স্টক সমন্বয়",
+  "expenses:manage": "খরচ",
+  "reports:profit": "লাভ-ক্ষতি",
 };
 
 export function permissionsFor(role: Role): Permission[] {
