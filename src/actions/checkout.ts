@@ -1,5 +1,6 @@
 "use server";
 
+import type { z } from "zod";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
@@ -17,6 +18,7 @@ import { validationError, type ActionResult } from "@/lib/action-result";
 import { checkoutSchema, normalizePhone, type CheckoutInput } from "@/validations/checkout";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 import { getIntegrations, isOnlinePaymentOn } from "@/lib/integrations";
+import { MAX_ADDRESSES } from "@/lib/addresses";
 import { expireUnpaidOnline, startOnlinePayment } from "@/lib/payment/online";
 
 async function findCoupon(code: string) {
@@ -183,6 +185,8 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
     path: "/",
     maxAge: 60 * 60 * 24,
   });
+  if (user && data.saveAddress) await rememberAddress(user.id, data).catch(() => {});
+
   if (online) {
     // মালিককে খবর যায় টাকা আসার পর (confirmPayment) — না দিলে অর্ডার নিজে বাতিল হয়
     const pay = await startOnlinePayment(orderId);
@@ -241,5 +245,29 @@ export async function saveCheckoutDraft(input: {
     where: { sessionId: sid },
     create: { sessionId: sid, ...data },
     update: data,
+  });
+}
+
+/** চেকআউটের নতুন ঠিকানা ঠিকানা বইয়ে — একই ঠিকানা দুবার নয়, সর্বোচ্চ সীমা মেনে */
+async function rememberAddress(userId: string, d: z.output<typeof checkoutSchema>) {
+  const same = await prisma.address.findFirst({
+    where: { userId, district: d.district, upazila: d.area, fullAddress: d.address },
+    select: { id: true },
+  });
+  if (same) return;
+  const count = await prisma.address.count({ where: { userId } });
+  if (count >= MAX_ADDRESSES) return;
+  await prisma.address.create({
+    data: {
+      userId,
+      name: d.name,
+      phone: d.phone,
+      division: findDistrict(d.district)!.division,
+      district: d.district,
+      dhakaArea: d.district === "Dhaka" ? (d.dhakaArea ?? null) : null,
+      upazila: d.area,
+      fullAddress: d.address,
+      isDefault: count === 0,
+    },
   });
 }

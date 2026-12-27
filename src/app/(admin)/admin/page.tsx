@@ -225,6 +225,12 @@ async function Dashboard() {
         />
       </div>
 
+      {can(user.role, "users:view") ? (
+        <Suspense fallback={null}>
+          <AccountsStrip since={last30} />
+        </Suspense>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="bg-background rounded-xl border p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -363,5 +369,27 @@ async function Dashboard() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** নতুন কাস্টমার অ্যাকাউন্ট আর বন্ধ অ্যাকাউন্ট — ইউজার পেজে নিয়ে যায় */
+async function AccountsStrip({ since }: { since: Date }) {
+  const [fresh, blocked] = await Promise.all([
+    prisma.user.count({ where: { role: "CUSTOMER", createdAt: { gte: since } } }),
+    prisma.user.count({ where: { isBlocked: true, anonymizedAt: null } }),
+  ]);
+  return (
+    <Link
+      href="/admin/users?f=customers"
+      className="bg-background hover:border-foreground/30 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border px-4 py-3 text-sm"
+    >
+      <span>
+        গত ৩০ দিনে নতুন কাস্টমার অ্যাকাউন্ট{" "}
+        <span className="font-semibold tabular-nums">{String(fresh)}</span>
+      </span>
+      <span className="text-muted-foreground">
+        লগইন বন্ধ <span className="font-medium tabular-nums">{String(blocked)}</span>
+      </span>
+    </Link>
   );
 }

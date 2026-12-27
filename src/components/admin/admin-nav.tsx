@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  CircleUserRound,
   Boxes,
   ExternalLink,
   FileText,
@@ -32,7 +33,8 @@ const ICONS = {
   "/admin/customers": Users,
   "/admin/coupons": Tag,
   "/admin/reports": BarChart3,
-  "/admin/staff": UserCog,
+  "/admin/users": UserCog,
+  "/admin/profile": CircleUserRound,
   "/admin/pages": FileText,
   "/admin/settings": Settings,
 } as const;
@@ -40,7 +42,9 @@ const ICONS = {
 export type NavItem = { href: string; label: string };
 
 function isActive(pathname: string, href: string) {
-  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(href + "/");
+  return href === "/admin"
+    ? pathname === "/admin"
+    : pathname === href || pathname.startsWith(href + "/");
 }
 
 function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
@@ -69,7 +73,7 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
       <Link
         href="/"
         target="_blank"
-        className="mt-4 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"
+        className="text-muted-foreground hover:bg-muted mt-4 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm"
       >
         <ExternalLink className="size-4" />
         স্টোর দেখুন
@@ -81,7 +85,7 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
 /** ডেস্কটপ: বাঁ পাশের সাইডবার */
 export function AdminSidebar({ items, shopName }: { items: NavItem[]; shopName: string }) {
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-4 md:block">
+    <aside className="bg-muted/40 sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r p-4 md:block">
       <Link href="/admin" className="mb-6 block truncate text-lg font-bold">
         {shopName}
       </Link>
@@ -99,7 +103,7 @@ export function AdminMobileMenu({ items, shopName }: { items: NavItem[]; shopNam
         type="button"
         aria-label="মেনু খুলুন"
         onClick={() => setOpen(true)}
-        className="grid size-10 place-items-center rounded-lg hover:bg-muted md:hidden"
+        className="hover:bg-muted grid size-10 place-items-center rounded-lg md:hidden"
       >
         <Menu className="size-5" />
       </button>

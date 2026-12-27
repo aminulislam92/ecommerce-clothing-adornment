@@ -10,6 +10,7 @@ import { BD_PHONE_REGEX } from "@/lib/format";
 import { sendSms } from "@/lib/sms";
 import { getSite } from "@/lib/catalog";
 import { normalizePhone } from "@/validations/checkout";
+import { newSessionKey } from "@/lib/user-security";
 
 const OTP_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
@@ -48,7 +49,7 @@ export async function requestResetCode(_prev: ResetState, fd: FormData): Promise
     await prisma.$transaction([
       // আগের কোড বাতিল
       prisma.passwordResetOtp.updateMany({
-        where: { userId: user.id, usedAt: null },
+        where: { userId: user.id, usedAt: null, purpose: "reset" },
         data: { usedAt: new Date() },
       }),
       prisma.passwordResetOtp.create({
@@ -100,7 +101,7 @@ export async function resetWithCode(_prev: ResetState, fd: FormData): Promise<Re
   });
   if (!user) return invalid;
   const otp = await prisma.passwordResetOtp.findFirst({
-    where: { userId: user.id, usedAt: null, expiresAt: { gt: new Date() } },
+    where: { userId: user.id, purpose: "reset", usedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
   });
   if (!otp || otp.attempts >= MAX_ATTEMPTS) return invalid;
@@ -119,7 +120,15 @@ export async function resetWithCode(_prev: ResetState, fd: FormData): Promise<Re
     prisma.passwordResetOtp.update({ where: { id: otp.id }, data: { usedAt: new Date() } }),
     prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(parsed.data.password, 10) },
+      data: {
+        passwordHash: await bcrypt.hash(parsed.data.password, 10),
+        passwordChangedAt: new Date(),
+        // ফোন হারিয়ে রিসেট করলে অন্য ডিভাইসের লগইনও বাতিল
+        sessionKey: newSessionKey(),
+      },
+    }),
+    prisma.userAudit.create({
+      data: { userId: user.id, action: "PASSWORD_RESET", detail: "SMS কোড দিয়ে" },
     }),
   ]);
   return { step: "done" };

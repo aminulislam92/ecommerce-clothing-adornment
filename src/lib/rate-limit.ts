@@ -21,3 +21,9 @@ export function rateLimit(key: string, limit = 5, windowMs = 15 * 60 * 1000) {
 export function resetRateLimit(key: string) {
   store.delete(key);
 }
+
+/** গণনা না বাড়িয়ে শুধু দেখা — যেমন ইউজার পেজে কতবার ভুল লগইন হয়েছে */
+export function peekRateLimit(key: string) {
+  const e = store.get(key);
+  return e && e.resetAt >= Date.now() ? e.count : 0;
+}

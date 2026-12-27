@@ -64,7 +64,11 @@
 | `/attendance` | কর্মীর মোবাইল চেক-ইন/আউট (সেলফি + GPS) | 👤 স্টাফ | ৮ | ⏳ |
 | `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ✅ |
 | `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ✅ |
-| `/admin/staff` | স্টাফ যোগ, রোল, পাসওয়ার্ড, বন্ধ/চালু | `staff:manage` | ৪ | ✅ |
+| `/admin/users` | ইউজার তালিকা — ফিল্টার, খোঁজ, নতুন ইউজার (`/admin/staff` এখানে রিডাইরেক্ট) | `users:view` | ৪+ | ✅ |
+| `/admin/users/[id]` | ইউজারের বিস্তারিত ও নিয়ন্ত্রণ, ইতিহাস | `users:view` (বদল: `users:manage`) | ৪+ | ✅ |
+| `/admin/profile` | নিজের প্রোফাইল, মোবাইল, পাসওয়ার্ড | সব স্টাফ | ৪+ | ✅ |
+| `/account/profile` | কাস্টমারের প্রোফাইল, মোবাইল, পাসওয়ার্ড | লগইন | ৪+ | ✅ |
+| `/account/addresses`, `/account/wishlist` | ঠিকানা বই, পছন্দের তালিকা | লগইন | ৩ | ✅ |
 | `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ✅ |
 | `/admin/reports?tab=sales\|products\|stock\|courier&range=7\|30\|90\|365&by=category\|brand` | রিপোর্ট: বিক্রি, পণ্য (সফলতা %), স্টক, কুরিয়ার/COD | `reports:view` | ৪ | ✅ |
 
@@ -112,7 +116,9 @@
 | `admin/manual-order.ts` | `createManualOrder`, `lookupCustomer`, `searchOrderProducts` | `orders:update` | ✅ |
 | `admin/pages.ts` | `savePage`, `resetPage` | `settings:manage` | ✅ |
 | `admin/coupons.ts` | `saveCoupon`, `setCouponActive`, `deleteCoupon` | `coupons:manage` | ✅ |
-| `admin/staff.ts` | `createStaff`, `changeStaffRole`, `setStaffActive`, `resetStaffPassword` | `staff:manage` | ✅ |
+| `admin/users.ts` | `createUser`, `updateUserInfo`, `changeUserRole`, `resetUserPassword`, `setUserActive`, `logoutEverywhere`, `anonymizeUser` | `users:view` / `users:manage` | ✅ |
+| `profile.ts` | `updateProfile`, `changePassword`, `requestPhoneChange`, `confirmPhoneChange` | লগইন | ✅ |
+| `account.ts` | `saveAddress`, `deleteAddress`, `setDefaultAddress`, `toggleWishlist` | লগইন | ✅ |
 | `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
 
 প্রতিটি অ্যাডমিন অ্যাকশনের প্রথম লাইন: `await requirePermission("...")`।

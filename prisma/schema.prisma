@@ -75,15 +75,20 @@ enum CouponType {
 // ───────────────────────── Users & Auth (Auth.js) ─────────────────────────
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  phone         String?   @unique
-  emailVerified DateTime?
-  image         String?
-  passwordHash  String?
-  role          Role      @default(CUSTOMER)
-  isBlocked     Boolean   @default(false)
+  id                String    @id @default(cuid())
+  name              String?
+  email             String?   @unique
+  phone             String?   @unique
+  emailVerified     DateTime?
+  image             String?
+  passwordHash      String?
+  role              Role      @default(CUSTOMER)
+  isBlocked         Boolean   @default(false)
+  // বদলালে আগের সব লগইন বাতিল (পাসওয়ার্ড/নম্বর বদল, জোর করে লগআউট) — অনুমান করা যায় না এমন এলোমেলো লেখা
+  sessionKey        String?
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime?
+  anonymizedAt      DateTime? // "বন্ধ ও তথ্য মুছুন" করা হয়েছে
 
   accounts  Account[]
   sessions  Session[]
@@ -95,6 +100,8 @@ model User {
 
   createdOrders Order[]         @relation("OrderCreatedBy")
   blockedPhones BlockedPhone[]  @relation("BlockedBy")
+  auditAbout    UserAudit[]     @relation("AuditTarget")
+  auditBy       UserAudit[]     @relation("AuditActor")
   orderActivity OrderActivity[]
 
   createdAt DateTime @default(now())
@@ -149,9 +156,12 @@ model Address {
   district    String
   upazila     String
   fullAddress String
+  dhakaArea   String? // ঢাকা জেলায়: city | outskirts — ডেলিভারি চার্জ ঠিক করতে
   isDefault   Boolean @default(false)
 
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 // ───────────────────────── Catalog ─────────────────────────
@@ -471,11 +481,27 @@ model FraudCheck {
 model PasswordResetOtp {
   id        String    @id @default(cuid())
   userId    String
+  purpose   String    @default("reset") // reset | phone
+  target    String? // নম্বর বদলে নতুন নম্বর
   codeHash  String
   attempts  Int       @default(0)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// কে কোন ইউজারের কী বদলেছেন — পাসওয়ার্ড কখনো লেখা হয় না
+model UserAudit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("AuditTarget", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action    String // PROFILE | EMAIL | PHONE | PASSWORD | ROLE | BLOCK | UNBLOCK | LOGOUT_ALL | CREATE | ANONYMIZE
+  detail    String?
+  createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
 }

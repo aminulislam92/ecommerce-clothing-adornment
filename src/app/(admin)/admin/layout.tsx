@@ -22,11 +22,17 @@ const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },
   { href: "/admin/reports", label: "রিপোর্ট", permission: "reports:view" },
   { href: "/admin/pages", label: "পেজ ও নীতি", permission: "settings:manage" },
-  { href: "/admin/staff", label: "স্টাফ", permission: "staff:manage" },
+  { href: "/admin/users", label: "ইউজার", permission: "users:view" },
   { href: "/admin/settings", label: "সেটিংস", permission: "settings:manage" },
+  { href: "/admin/profile", label: "আমার প্রোফাইল", permission: "dashboard:view" },
 ];
 
-const roleLabel = { STAFF: "স্টাফ", MANAGER: "ম্যানেজার", ADMIN: "অ্যাডমিন", CUSTOMER: "কাস্টমার" } as const;
+const roleLabel = {
+  STAFF: "স্টাফ",
+  MANAGER: "ম্যানেজার",
+  ADMIN: "অ্যাডমিন",
+  CUSTOMER: "কাস্টমার",
+} as const;
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
@@ -41,18 +47,25 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
   // ক্রম জরুরি: আগে requireStaff (কুকি পড়ে, তাই রিকোয়েস্ট-টাইম), তারপর DB — একসাথে চালালে বিল্ডের সময় DB-তে যেত
   const user = await requireStaff();
   const site = await getSite();
-  const items = nav.filter((item) => can(user.role, item.permission)).map(({ href, label }) => ({ href, label }));
+  const items = nav
+    .filter((item) => can(user.role, item.permission))
+    .map(({ href, label }) => ({ href, label }));
 
   return (
     <div className="flex min-h-screen">
       <AdminSidebar items={items} shopName={site.name} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
+        <header className="bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur md:px-6">
           <AdminMobileMenu items={items} shopName={site.name} />
           <span className="truncate font-semibold md:hidden">{site.name}</span>
           <div className="ml-auto flex items-center gap-2">
             {can(user.role, "orders:update") ? (
-              <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/admin/orders/new" />}>
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={<Link href="/admin/orders/new" />}
+              >
                 <Plus /> <span className="hidden sm:inline">নতুন অর্ডার</span>
                 <span className="sm:hidden">অর্ডার</span>
               </Button>
@@ -62,9 +75,16 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
                 <Plus /> <span className="hidden sm:inline">নতুন পণ্য</span>
               </Button>
             ) : null}
-            <span className="hidden text-sm sm:inline">{user.name}</span>
+            <Link
+              href="/admin/profile"
+              className="hover:text-foreground text-muted-foreground hidden text-sm hover:underline sm:inline"
+            >
+              {user.name ?? "আমার প্রোফাইল"}
+            </Link>
             {/* এক-মালিকানা দোকানে সবাই অ্যাডমিন — রোল ব্যাজ শুধু স্টাফ/ম্যানেজারের জন্য */}
-            {user.role !== "ADMIN" ? <Badge variant="secondary">{roleLabel[user.role]}</Badge> : null}
+            {user.role !== "ADMIN" ? (
+              <Badge variant="secondary">{roleLabel[user.role]}</Badge>
+            ) : null}
             <LogoutButton />
           </div>
         </header>

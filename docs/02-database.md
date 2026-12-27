@@ -178,3 +178,15 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `PaymentMethod`-এ `NAGAD`, `ROCKET`, `CASH`, `BANK_TRANSFER`
 - `Payment`-এ `note`, `createdById` (হাতে যোগ করলে কে করেছেন) ও `orderId` ইনডেক্স; TrxID না থাকলে `tranId` = `manual-<uuid>`
 - পেমেন্ট যোগ করলে `Order.advancePaid` বাড়ে — আলাদা `paidAmount`/`dueAmount` কলাম লাগেনি (বাকি = `total − advancePaid`)
+
+### migration — `20261227124042_address_book`
+
+- `Address.dhakaArea` (city | outskirts — ঢাকা জেলায় ডেলিভারি চার্জের জন্য), `Address(userId)` ইনডেক্স
+
+### migration — `20261227125557_user_control`
+
+- `User.sessionKey` — এলোমেলো লেখা, টোকেনে থাকে; DB-রটার সাথে না মিললে লগইন বাতিল। বদলায়: পাসওয়ার্ড/নম্বর বদল, রিসেট, লগইন বন্ধ, সব ডিভাইস থেকে লগআউট। খালি থাকলে পুরনো টোকেন চলে, তাই ডিপ্লয়ে কেউ লগআউট হয় না
+- `User.lastLoginAt`, `User.passwordChangedAt`, `User.anonymizedAt` (“বন্ধ ও তথ্য মুছুন” — নাম/ইমেইল/মোবাইল/পাসওয়ার্ড মোছে, অর্ডার থাকে)
+- `PasswordResetOtp.purpose` (reset | phone), `target` (নতুন নম্বর)
+- নতুন `UserAudit` — কে, কার, কী বদলেছেন (পাসওয়ার্ড কখনো লেখা হয় না)
+

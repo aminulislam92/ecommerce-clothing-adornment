@@ -9,6 +9,9 @@ import { formatBDT } from "@/lib/format";
 import { ProductGallery } from "@/components/shop/product-gallery";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { Shelf } from "@/components/shop/shelf";
+import { WishlistButton } from "@/components/shop/wishlist-button";
+import { getCurrentUser } from "@/lib/dal";
+import { prisma } from "@/lib/prisma";
 
 export async function generateMetadata({
   params,
@@ -101,6 +104,11 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
             {title}
           </h1>
           {p.nameBn ? <p className="text-muted-foreground mt-1 text-sm">{p.name}</p> : null}
+          <div className="mt-3">
+            <Suspense fallback={<WishlistButton productId={p.id} saved={false} />}>
+              <WishlistSlot productId={p.id} />
+            </Suspense>
+          </div>
 
           <div className="mt-6">
             <ProductPurchase
@@ -163,4 +171,16 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
       </div>
     </div>
   );
+}
+
+/** লগইন করা কাস্টমারের জন্য পণ্যটি আগে থেকেই পছন্দের তালিকায় আছে কিনা */
+async function WishlistSlot({ productId }: { productId: string }) {
+  const user = await getCurrentUser();
+  const saved = user
+    ? !!(await prisma.wishlistItem.findUnique({
+        where: { userId_productId: { userId: user.id, productId } },
+        select: { productId: true },
+      }))
+    : false;
+  return <WishlistButton productId={productId} saved={saved} />;
 }

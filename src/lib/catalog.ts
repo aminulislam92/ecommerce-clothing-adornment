@@ -437,3 +437,15 @@ export async function getRelated(productId: string, categoryId: string) {
   });
   return rows.map(toCard);
 }
+
+// ───────── উইশলিস্ট (প্রতি ইউজারের — ক্যাশ নয়) ─────────
+
+export async function getWishlistCards(userId: string): Promise<ProductCard[]> {
+  const rows = await prisma.wishlistItem.findMany({
+    where: { userId, product: { isActive: true } },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: { product: { select: cardSelect } },
+  });
+  return rows.map((r) => toCard(r.product));
+}
