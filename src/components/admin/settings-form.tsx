@@ -47,6 +47,8 @@ function Section({
 export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) {
   const [logo, setLogo] = useState(initial.logo ?? "");
   const [favicon, setFavicon] = useState(initial.favicon ?? "");
+  const [banner, setBanner] = useState(initial.banner ?? "");
+  const [bannerMobile, setBannerMobile] = useState(initial.bannerMobile ?? "");
   const [color, setColor] = useState(initial.primaryColor);
   const [errors, setErrors] = useState<Errors>({});
   const [pending, startTransition] = useTransition();
@@ -57,6 +59,9 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
       name: s("name"),
       logo,
       favicon,
+      banner,
+      bannerMobile,
+      bannerLink: s("bannerLink"),
       phone: s("phone"),
       whatsapp: s("whatsapp"),
       messenger: s("messenger"),
@@ -170,6 +175,32 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
         </div>
       </Section>
 
+      <Section
+        title="হোমপেজ ব্যানার"
+        hint="দোকানের প্রথম পেজের ওপরে বড় ছবি — অফার, নতুন কালেকশন বা ফেসবুক কভার। না দিলে লেখা দেখাবে।"
+      >
+        <BannerField
+          label="ব্যানার (চওড়া ছবি, যেমন ১৬০০×৬০০)"
+          value={banner}
+          onChange={setBanner}
+          error={errors.banner?.[0]}
+          wide
+        />
+        <BannerField
+          label="মোবাইলের ব্যানার (ঐচ্ছিক — প্রায় বর্গাকার, যেমন ১০৮০×১০৮০; না দিলে ওপরেরটাই)"
+          value={bannerMobile}
+          onChange={setBannerMobile}
+          error={errors.bannerMobile?.[0]}
+        />
+        <Field
+          label="ব্যানারে চাপলে কোথায় যাবে (ঐচ্ছিক)"
+          name="bannerLink"
+          placeholder="/products বা /category/three-piece"
+          defaultValue={initial.bannerLink}
+          errors={errors.bannerLink}
+        />
+      </Section>
+
       <Section title="রং" hint="বোতাম, দাম আর শিরোনামে এই রং বসে">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="দোকানের রং">
           {PRESETS.map((p) => (
@@ -259,5 +290,47 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
         {pending ? "সেভ হচ্ছে..." : "সেটিংস সেভ করুন"}
       </button>
     </form>
+  );
+}
+
+function BannerField({
+  label,
+  value,
+  onChange,
+  error,
+  wide = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  wide?: boolean;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label>{label}</Label>
+      {value ? (
+        <span className="bg-shelf relative block w-fit max-w-full rounded-lg border p-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={value}
+            alt="ব্যানার"
+            className={
+              wide ? "h-28 w-auto max-w-full rounded-md object-contain" : "h-28 w-auto rounded-md"
+            }
+          />
+          <button
+            type="button"
+            aria-label="ব্যানার সরান"
+            onClick={() => onChange("")}
+            className="bg-background absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border"
+          >
+            <X className="size-3.5" />
+          </button>
+        </span>
+      ) : null}
+      <ImageUploader label={value ? "ব্যানার বদলান" : "ব্যানার আপলোড"} onUploaded={onChange} />
+      {error ? <p className="text-destructive text-sm">{error}</p> : null}
+    </div>
   );
 }

@@ -31,54 +31,17 @@ async function Home() {
 
   return (
     <div className="mx-auto max-w-6xl md:px-4">
-      {/* হিরো: দেশের অনলাইন কেনাকাটার আসল প্রশ্ন — ডেলিভারি কত, টাকা কখন দেব */}
-      <section className="grid items-center gap-6 px-4 pt-6 pb-4 md:grid-cols-[1.1fr_1fr] md:gap-10 md:px-0 md:pt-10">
-        <div>
-          <h1 className="font-display text-4xl leading-[1.15] font-extrabold text-balance md:text-5xl">
-            পছন্দের পণ্য অর্ডার করুন, টাকা দিন হাতে পেয়ে
-          </h1>
-          <p className="text-muted-foreground mt-4 max-w-md">
-            সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য দেখে, মিলিয়ে তারপর মূল্য পরিশোধ করুন।
-          </p>
-          <dl className="mt-6 flex flex-wrap gap-2 text-sm">
-            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
-              <Truck className="text-brand size-4" />
-              <dt>ঢাকার ভেতরে</dt>
-              <dd className="font-semibold">{formatBDT(site.deliveryInsideDhaka)}</dd>
-            </div>
-            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
-              <Truck className="text-brand size-4" />
-              <dt>ঢাকার আশেপাশে</dt>
-              <dd className="font-semibold">{formatBDT(site.deliverySubDhaka)}</dd>
-            </div>
-            <div className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
-              <Truck className="text-brand size-4" />
-              <dt>ঢাকার বাইরে</dt>
-              <dd className="font-semibold">{formatBDT(site.deliveryOutsideDhaka)}</dd>
-            </div>
-          </dl>
-          <Link
-            href="/products"
-            className="bg-brand text-brand-ink focus-visible:ring-brand/40 mt-7 inline-flex h-12 items-center rounded-full px-7 font-medium outline-none focus-visible:ring-3"
-          >
-            কেনাকাটা শুরু করুন
-          </Link>
-        </div>
-        {heroImages.length === 3 ? (
-          <div className="grid h-72 grid-cols-[1.3fr_1fr] grid-rows-2 gap-3 md:h-[26rem]">
-            {heroImages.map((p, i) => (
-              <Link
-                key={p.id}
-                href={`/product/${p.slug}`}
-                className={`bg-shelf overflow-hidden rounded-2xl ${i === 0 ? "row-span-2" : ""}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.image!} alt={p.nameBn || p.name} className="size-full object-cover" />
-              </Link>
-            ))}
-          </div>
-        ) : null}
-      </section>
+      {site.banner ? (
+        <Banner
+          name={site.name}
+          banner={site.banner}
+          mobile={site.bannerMobile}
+          href={site.bannerLink || "/products"}
+          chips={<DeliveryChips site={site} />}
+        />
+      ) : (
+        <TextHero site={site} heroImages={heroImages} />
+      )}
 
       {categories.length ? (
         <section className="py-6" aria-labelledby="cat-heading">
@@ -109,6 +72,107 @@ async function Home() {
       <Shelf title="নতুন এসেছে" href="/products?sort=new" products={data.latest} />
       <Shelf title="সবচেয়ে জনপ্রিয়" href="/products?sort=popular" products={data.featured} />
     </div>
+  );
+}
+
+type Site = Awaited<ReturnType<typeof getSite>>;
+type HeroProduct = Awaited<ReturnType<typeof getHomeData>>["latest"][number];
+
+/** হিরো: দেশের অনলাইন কেনাকাটার আসল প্রশ্ন — ডেলিভারি কত, টাকা কখন দেব */
+function TextHero({ site, heroImages }: { site: Site; heroImages: HeroProduct[] }) {
+  return (
+    <section className="grid items-center gap-6 px-4 pt-6 pb-4 md:grid-cols-[1.1fr_1fr] md:gap-10 md:px-0 md:pt-10">
+      <div>
+        <h1 className="font-display text-4xl leading-[1.15] font-extrabold text-balance md:text-5xl">
+          পছন্দের পণ্য অর্ডার করুন, টাকা দিন হাতে পেয়ে
+        </h1>
+        <p className="text-muted-foreground mt-4 max-w-md">
+          সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য দেখে, মিলিয়ে তারপর মূল্য পরিশোধ করুন।
+        </p>
+        <DeliveryChips site={site} className="mt-6" />
+        <Link
+          href="/products"
+          className="bg-brand text-brand-ink focus-visible:ring-brand/40 mt-7 inline-flex h-12 items-center rounded-full px-7 font-medium outline-none focus-visible:ring-3"
+        >
+          কেনাকাটা শুরু করুন
+        </Link>
+      </div>
+      {heroImages.length === 3 ? (
+        <div className="grid h-72 grid-cols-[1.3fr_1fr] grid-rows-2 gap-3 md:h-[26rem]">
+          {heroImages.map((p, i) => (
+            <Link
+              key={p.id}
+              href={`/product/${p.slug}`}
+              className={`bg-shelf overflow-hidden rounded-2xl ${i === 0 ? "row-span-2" : ""}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.image!} alt={p.nameBn || p.name} className="size-full object-cover" />
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function DeliveryChips({ site, className = "" }: { site: Site; className?: string }) {
+  const rows = [
+    ["ঢাকার ভেতরে", site.deliveryInsideDhaka],
+    ["ঢাকার আশেপাশে", site.deliverySubDhaka],
+    ["ঢাকার বাইরে", site.deliveryOutsideDhaka],
+  ] as const;
+  return (
+    <dl className={`flex flex-wrap gap-2 text-sm ${className}`}>
+      {rows.map(([label, fee]) => (
+        <div key={label} className="bg-brand-soft flex items-center gap-2 rounded-full px-3 py-1.5">
+          <Truck className="text-brand size-4" />
+          <dt>{label}</dt>
+          <dd className="font-semibold">{formatBDT(fee)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** মালিকের দেওয়া ব্যানার — মোবাইলে আলাদা ছবি থাকলে সেটা */
+function Banner({
+  name,
+  banner,
+  mobile,
+  href,
+  chips,
+}: {
+  name: string;
+  banner: string;
+  mobile: string | null;
+  href: string;
+  chips: React.ReactNode;
+}) {
+  const external = href.startsWith("http");
+  return (
+    <section className="pb-4 md:pt-6" aria-label={name}>
+      <h1 className="sr-only">{name}</h1>
+      <Link
+        href={href}
+        {...(external ? { target: "_blank", rel: "noopener" } : {})}
+        className="focus-visible:ring-brand/40 block overflow-hidden outline-none focus-visible:ring-3 md:rounded-2xl"
+      >
+        <picture>
+          {mobile ? <source media="(max-width: 767px)" srcSet={mobile} /> : null}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner} alt={name} className="block h-auto w-full" fetchPriority="high" />
+        </picture>
+      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 md:px-0">
+        {chips}
+        <Link
+          href="/products"
+          className="bg-brand text-brand-ink focus-visible:ring-brand/40 inline-flex h-11 items-center rounded-full px-6 font-medium outline-none focus-visible:ring-3"
+        >
+          কেনাকাটা শুরু করুন
+        </Link>
+      </div>
+    </section>
   );
 }
 

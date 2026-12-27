@@ -19,6 +19,9 @@ export type SiteInfo = {
   primaryColor: string;
   logo: string | null;
   favicon: string | null;
+  banner: string | null;
+  bannerMobile: string | null;
+  bannerLink: string | null;
   address: string | null;
   deliveryInsideDhaka: number;
   deliverySubDhaka: number; // সাভার, গাজীপুর, নারায়ণগঞ্জ, কেরানীগঞ্জ
@@ -78,6 +81,9 @@ export async function getSite(): Promise<SiteInfo> {
     primaryColor: str(site.primaryColor) ?? "#B0174F",
     logo: str(site.logo),
     favicon: str(site.favicon),
+    banner: str(site.banner),
+    bannerMobile: str(site.bannerMobile),
+    bannerLink: str(site.bannerLink),
     address: str(site.address),
     deliveryInsideDhaka: Number(delivery.insideDhaka ?? 70),
     deliverySubDhaka: Number(delivery.subDhaka ?? 100),
