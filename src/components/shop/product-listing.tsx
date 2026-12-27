@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { getFacets, getProducts, type ProductFilters } from "@/lib/catalog";
-import { filterHref } from "@/lib/catalog-params";
+import { getAttributeSlugs, getFacets, getProducts, type ProductFilters } from "@/lib/catalog";
+import { filterHref, keepKnownAttrs } from "@/lib/catalog-params";
 import { toBnDigits } from "@/lib/format";
 import { Filters, SortSelect } from "@/components/shop/filters";
 import { ProductGrid } from "@/components/shop/shelf";
@@ -18,12 +18,14 @@ export async function ProductListing({
   crumbs?: Crumb[];
   filters: ProductFilters;
 }) {
+  filters = keepKnownAttrs(filters, await getAttributeSlugs());
   const [result, facets] = await Promise.all([
     getProducts(filters),
     getFacets({ category: filters.category, q: filters.q }),
   ]);
   // URL-এ রাখার মতো ফিল্টার (category পাথে থাকে, page আলাদা)
-  const current = { ...filters, category: undefined, page: undefined };
+  const { attrs, ...rest } = filters;
+  const current = { ...rest, ...attrs, category: undefined, page: undefined };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">

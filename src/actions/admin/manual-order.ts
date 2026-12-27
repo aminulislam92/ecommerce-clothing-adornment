@@ -9,7 +9,7 @@ import { can } from "@/lib/permissions";
 import { generateOrderNumber } from "@/lib/format";
 import { findPickableVariants, type PickableVariant } from "@/lib/order-variants";
 import { variantLabel } from "@/lib/cart";
-import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
+import { linkOrderStock, StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 import { manualOrderSchema, type ManualOrderInput } from "@/validations/manual-order";
@@ -121,7 +121,7 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
   let id = "";
   try {
     id = await prisma.$transaction(async (tx) => {
-      await takeStock(tx, lines);
+      const moved = await takeStock(tx, lines, { reason: "SALE", userId: user.id });
       const orderNumber = await uniqueOrderNumber(tx, generateOrderNumber);
       const activity: { kind: "CREATED" | "NOTE"; message: string; userId: string }[] = [
         {
@@ -178,6 +178,7 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
           handledAt: new Date(),
         },
       });
+      await linkOrderStock(tx, moved, order.id);
       return order.id;
     });
   } catch (e) {

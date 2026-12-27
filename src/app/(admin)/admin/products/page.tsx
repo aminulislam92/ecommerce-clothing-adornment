@@ -100,9 +100,18 @@ async function Products({
         description="সব পণ্য, দাম ও স্টক"
         actions={
           canEdit ? (
-            <Button nativeButton={false} render={<Link href="/admin/products/new" />}>
-              <Plus /> নতুন পণ্য
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link href="/admin/products/stock" />}
+              >
+                কেনা দাম ও স্টক
+              </Button>
+              <Button nativeButton={false} render={<Link href="/admin/products/new" />}>
+                <Plus /> নতুন পণ্য
+              </Button>
+            </div>
           ) : null
         }
       />

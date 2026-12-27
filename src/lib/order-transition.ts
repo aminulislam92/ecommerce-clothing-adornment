@@ -46,7 +46,12 @@ export async function transitionOrder(opts: {
         },
       });
       if (changed.count === 0) throw new Error("STALE");
-      if (restock) await returnStock(tx, order.items);
+      if (restock)
+        await returnStock(tx, order.items, {
+          reason: opts.next === "RETURNED" ? "RETURN" : "CANCEL",
+          orderId: order.id,
+          userId: opts.userId ?? null,
+        });
       await tx.orderActivity.create({
         data: {
           orderId: order.id,

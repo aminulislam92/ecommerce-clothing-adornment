@@ -7,6 +7,7 @@ import { getAttributeOptions, getCatalogOptions } from "@/lib/catalog-options";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/admin/page-header";
 import { ProductForm, type ProductFormValues } from "@/components/admin/product-form";
+import { StockHistory } from "@/components/admin/stock-history";
 
 export const metadata: Metadata = { title: "পণ্য এডিট" };
 
@@ -88,6 +89,11 @@ async function EditProduct({ params }: { params: PageProps<"/admin/products/[id]
   };
 
   return (
-    <ProductForm productId={product.id} initial={initial} attributes={attributes} {...options} />
+    <div className="grid gap-6">
+      <ProductForm productId={product.id} initial={initial} attributes={attributes} {...options} />
+      <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+        <StockHistory productId={product.id} />
+      </Suspense>
+    </div>
   );
 }
