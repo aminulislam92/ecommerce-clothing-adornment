@@ -7,12 +7,14 @@ import { prisma } from "@/lib/prisma";
 import { getSite } from "@/lib/catalog";
 import { getCartLines, LAST_ORDER_COOKIE, readCartSessionId } from "@/lib/cart";
 import { getCurrentUser } from "@/lib/dal";
-import { generateOrderNumber } from "@/lib/format";
+import { BD_PHONE_REGEX, generateOrderNumber } from "@/lib/format";
 import { rateLimit } from "@/lib/rate-limit";
 import { computeTotals, deliveryChargeFor, evaluateCoupon } from "@/lib/pricing";
 import { notifyOwnerNewOrder } from "@/lib/notify";
+import { isPhoneBlocked } from "@/lib/customers";
+import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
-import { checkoutSchema, type CheckoutInput } from "@/validations/checkout";
+import { checkoutSchema, normalizePhone, type CheckoutInput } from "@/validations/checkout";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 
 async function findCoupon(code: string) {
@@ -56,6 +58,12 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   if (!parsed.success) return validationError(parsed.error);
   const data = parsed.data;
 
+  if (await isPhoneBlocked(data.phone))
+    return {
+      ok: false,
+      error: "এই নম্বর থেকে অনলাইনে অর্ডার নেওয়া যাচ্ছে না — অর্ডার করতে দোকানে সরাসরি ফোন করুন",
+    };
+
   const sid = await readCartSessionId();
   const lines = await getCartLines(sid);
   if (!sid || lines.length === 0) return { ok: false, error: "আপনার কার্ট খালি" };
@@ -86,18 +94,10 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   let orderNumber = "";
   try {
     orderNumber = await prisma.$transaction(async (tx) => {
-      // স্টক কমানো — একই সময়ে দুজন শেষ পিসটা কিনতে চাইলে একজনই পাবে
-      for (const l of lines) {
-        const res = await tx.productVariant.updateMany({
-          where: { id: l.variantId, stock: { gte: l.quantity } },
-          data: { stock: { decrement: l.quantity } },
-        });
-        if (res.count === 0) throw new CheckoutError(`"${l.title}" এর স্টক শেষ হয়ে গেছে`);
-        await tx.product.update({
-          where: { id: l.productId },
-          data: { totalStock: { decrement: l.quantity } },
-        });
-      }
+      await takeStock(
+        tx,
+        lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, title: l.title })),
+      );
       if (couponId) {
         const used = await tx.coupon.updateMany({
           where: {
@@ -109,9 +109,7 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
         if (used.count === 0) throw new CheckoutError("কুপনটি আর ব্যবহার করা যাবে না");
       }
 
-      let number = generateOrderNumber();
-      for (let i = 0; i < 5 && (await tx.order.findUnique({ where: { orderNumber: number } })); i++)
-        number = generateOrderNumber();
+      const number = await uniqueOrderNumber(tx, generateOrderNumber);
 
       await tx.order.create({
         data: {
@@ -135,6 +133,7 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
           discount: totals.discount,
           total: totals.total,
           couponId,
+          activity: { create: { kind: "CREATED", message: "ওয়েবসাইট থেকে অর্ডার" } },
           items: {
             create: lines.map((l) => ({
               variantId: l.variantId,
@@ -147,10 +146,15 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
         },
       });
       await tx.cartItem.deleteMany({ where: { cart: { sessionId: sid } } });
+      // অর্ডার হয়ে গেছে — অসম্পূর্ণ তালিকা থেকে সরানো
+      await tx.incompleteCheckout.deleteMany({
+        where: { OR: [{ sessionId: sid }, { phone: data.phone }] },
+      });
       return number;
     });
   } catch (e) {
-    if (e instanceof CheckoutError) return { ok: false, error: e.message };
+    if (e instanceof CheckoutError || e instanceof StockError)
+      return { ok: false, error: e.message };
     console.error("[order] placeOrder failed", e);
     return { ok: false, error: "অর্ডার সেভ করা যায়নি — আবার চেষ্টা করুন বা ফোন করুন" };
   }
@@ -171,4 +175,49 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
     itemCount: lines.reduce((s, l) => s + l.quantity, 0),
   });
   redirect(`/order/success/${orderNumber}`);
+}
+
+/**
+ * চেকআউটে সঠিক ফোন নম্বর লিখলেই খসড়া রাখা — অর্ডার শেষ না করলে মালিক ফোন করে সাহায্য করতে পারেন।
+ * ফর্মের নিচে কাস্টমারকে জানানো থাকে।
+ */
+export async function saveCheckoutDraft(input: {
+  phone: string;
+  name?: string;
+  district?: string;
+  area?: string;
+  address?: string;
+}): Promise<void> {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  if (!rateLimit(`draft:${ip}`, 30, 10 * 60 * 1000).ok) return;
+  const phone = normalizePhone(String(input.phone ?? ""));
+  if (!BD_PHONE_REGEX.test(phone)) return;
+  const sid = await readCartSessionId();
+  if (!sid) return;
+  const lines = await getCartLines(sid);
+  if (lines.length === 0) return;
+  const cut = (v: unknown, n: number) =>
+    typeof v === "string" ? v.trim().slice(0, n) || null : null;
+  const district =
+    typeof input.district === "string" && findDistrict(input.district) ? input.district : null;
+  const data = {
+    phone,
+    name: cut(input.name, 80),
+    district,
+    area: cut(input.area, 80),
+    address: cut(input.address, 300),
+    items: lines.map((l) => ({
+      variantId: l.variantId,
+      title: l.title,
+      variantInfo: l.variantInfo,
+      quantity: l.quantity,
+      price: l.price,
+    })),
+    subtotal: lines.reduce((s, l) => s + l.price * l.quantity, 0),
+  };
+  await prisma.incompleteCheckout.upsert({
+    where: { sessionId: sid },
+    create: { sessionId: sid, ...data },
+    update: data,
+  });
 }

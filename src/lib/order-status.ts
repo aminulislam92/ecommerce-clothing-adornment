@@ -8,6 +8,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   SHIPPED: "কুরিয়ারে",
   DELIVERED: "ডেলিভারড",
   CANCELLED: "বাতিল",
+  RETURN_PENDING: "ফেরত আসছে",
   RETURNED: "ফেরত",
 };
 
@@ -19,6 +20,7 @@ export const STATUS_STYLE: Record<OrderStatus, string> = {
   SHIPPED: "bg-violet-100 text-violet-900",
   DELIVERED: "bg-emerald-100 text-emerald-900",
   CANCELLED: "bg-rose-100 text-rose-900",
+  RETURN_PENDING: "bg-orange-50 text-orange-800 ring-1 ring-orange-200",
   RETURNED: "bg-orange-100 text-orange-900",
 };
 
@@ -28,8 +30,10 @@ export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
   ON_HOLD: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PROCESSING", "SHIPPED", "ON_HOLD", "CANCELLED"],
   PROCESSING: ["SHIPPED", "CANCELLED"],
-  SHIPPED: ["DELIVERED", "RETURNED"],
-  DELIVERED: ["RETURNED"],
+  // কুরিয়ার ফেরত দিলে আগে "ফেরত আসছে" — পার্সেল হাতে পেয়ে রিটার্ন পেজ থেকে রিসিভ, তখন স্টকে
+  SHIPPED: ["DELIVERED", "RETURN_PENDING"],
+  DELIVERED: ["RETURN_PENDING"],
+  RETURN_PENDING: ["RETURNED", "DELIVERED"],
   CANCELLED: [],
   RETURNED: [],
 };
@@ -37,3 +41,6 @@ export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
 export const RESTOCK_STATUSES: OrderStatus[] = ["CANCELLED", "RETURNED"];
 
 export const ORDER_STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];
+
+// কুরিয়ারে দেওয়ার পর অর্ডার বদলানো যায় না — পার্সেলের সাথে মিল রাখতে
+export const EDITABLE: OrderStatus[] = ["PENDING", "ON_HOLD", "CONFIRMED"];

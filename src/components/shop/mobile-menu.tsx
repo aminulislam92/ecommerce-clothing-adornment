@@ -59,6 +59,13 @@ export function MobileMenu({
                 ))}
               </div>
             ))}
+            <Link
+              href="/track-order"
+              onClick={close}
+              className="hover:bg-shelf mt-2 rounded-lg border-t px-3 py-2.5 pt-4 font-medium"
+            >
+              অর্ডার ট্র্যাক করুন
+            </Link>
           </nav>
         </SheetContent>
       </Sheet>

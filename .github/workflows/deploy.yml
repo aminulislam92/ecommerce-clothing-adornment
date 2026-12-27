@@ -1,26 +1,55 @@
 name: Deploy to cPanel
 
-# develop → ডেমো সার্ভার, main → প্রোডাকশন
-# প্রতিটি GitHub Environment-এ (demo / production) এই secrets দিন:
+# develop → ডেমো সার্ভার (environment "demo")
+# main → প্রতিটি ক্লায়েন্টের সার্ভার — প্রতি ক্লায়েন্টের নিজের environment (যেমন "anayanest")
+# নতুন ক্লায়েন্ট: GitHub-এ তার নামে environment + secrets, তারপর নিচের CLIENTS তালিকায় নাম যোগ
+# প্রতিটি GitHub Environment-এ এই secrets দিন:
 #   SSH_HOST, SSH_USER, SSH_PORT (Namecheap: 21098), SSH_PRIVATE_KEY,
 #   APP_PATH (যেমন /home/user/demo-app), DATABASE_URL, AUTH_SECRET, SITE_URL (যেমন https://demo.aminsdev.com)
 on:
   push:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "ডেমো ডাটা (পণ্য, ছবি, ডেমো ইউজার, কুপন) বসাবে — শুধু ডেমো সার্ভারে"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  # main-এ push করলে যেসব ক্লায়েন্টের সাইটে যাবে (GitHub environment-এর নাম, JSON তালিকা)
+  CLIENTS: '["anayanest"]'
 
 jobs:
-  deploy:
+  targets:
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'demo' }}
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
     steps:
-      - uses: actions/checkout@v4
+      - id: pick
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "list=$CLIENTS" >> "$GITHUB_OUTPUT"
+          else
+            echo 'list=["demo"]' >> "$GITHUB_OUTPUT"
+          fi
 
-      - uses: actions/setup-node@v4
+  deploy:
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.list) }}
+    environment: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -42,12 +71,21 @@ jobs:
           cp -r .next/static .next/standalone/.next/
           # সার্ভারে migration চালানোর জন্য prisma ফাইলগুলো সাথে নেওয়া
           cp -r prisma prisma7.config.ts .next/standalone/
+          # seed-কে এক ফাইলে বান্ডেল — সার্ভারে tsx/সোর্স কোড লাগবে না (sharp standalone-এই আছে)
+          npx esbuild prisma/seed.ts --bundle --platform=node --format=esm --target=node22 \
+            --outfile=.next/standalone/seed.mjs --external:sharp --external:pg-native \
+            "--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);"
+          # প্রোডাকশনের প্রথম অ্যাডমিন বানানোর স্ক্রিপ্ট (ডেমো ডাটা ছাড়া) — docs/deploy.md দেখুন
+          npx esbuild prisma/create-admin.ts --bundle --platform=node --format=esm --target=node22 \
+            --outfile=.next/standalone/create-admin.mjs --external:pg-native \
+            "--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);"
 
       - name: Upload to server (rsync over SSH)
         uses: burnett01/rsync-deployments@7.0.1
         with:
-          # uploads/ = অ্যাডমিন থেকে আপলোড করা ছবি — কখনো মুছবে না
-          switches: -avz --delete --exclude=".env" --exclude="tmp/" --exclude="uploads/" --exclude="stderr.log"
+          # /uploads/ = অ্যাডমিন থেকে আপলোড করা ছবি — কখনো মুছবে না।
+          # শুরুর "/" জরুরি: না থাকলে .next/server/app/uploads/ (ছবি দেখানোর রুট) বাদ পড়ে যায়
+          switches: -avz --delete --exclude="/.env" --exclude="/tmp/" --exclude="/uploads/" --exclude="/stderr.log"
           path: .next/standalone/
           remote_path: ${{ secrets.APP_PATH }}
           remote_host: ${{ secrets.SSH_HOST }}
@@ -63,10 +101,16 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            # কোনো ধাপ ব্যর্থ হলে (যেমন migration) পুরো ডিপ্লয় লাল দেখাবে
+            set -e
             APP="${{ secrets.APP_PATH }}"
             cd "$APP"
             # cPanel Node.js App-এর virtualenv: ~/nodevenv/<Application root>/<Node version>
-            source "$HOME/nodevenv/${APP#$HOME/}/24/bin/activate" 2>/dev/null || true
+            source "$HOME/nodevenv/${APP#$HOME/}/24/bin/activate"
             DATABASE_URL="${{ secrets.DATABASE_URL }}" npx -y prisma@7.10.1 migrate deploy
-            mkdir -p tmp uploads && touch tmp/restart.txt
-            echo "✅ Deployed ${{ github.sha }}"
+            mkdir -p tmp uploads
+            if [ "${{ inputs.seed }}" = "true" ] && [ "${{ matrix.target }}" = "demo" ]; then
+              DATABASE_URL="${{ secrets.DATABASE_URL }}" UPLOAD_DIR="$APP/uploads" node seed.mjs
+            fi
+            touch tmp/restart.txt
+            echo "✅ Deployed ${{ github.sha }} → ${{ matrix.target }}"

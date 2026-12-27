@@ -4,8 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   Boxes,
   ExternalLink,
+  FileText,
   FolderTree,
   LayoutDashboard,
   Menu,
@@ -13,6 +15,8 @@ import {
   ShoppingBag,
   Tag,
   Tags,
+  Undo2,
+  UserCog,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,11 +25,15 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 const ICONS = {
   "/admin": LayoutDashboard,
   "/admin/orders": ShoppingBag,
+  "/admin/returns": Undo2,
   "/admin/products": Boxes,
   "/admin/categories": FolderTree,
   "/admin/brands": Tags,
   "/admin/customers": Users,
   "/admin/coupons": Tag,
+  "/admin/reports": BarChart3,
+  "/admin/staff": UserCog,
+  "/admin/pages": FileText,
   "/admin/settings": Settings,
 } as const;
 

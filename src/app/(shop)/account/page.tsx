@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/dal";
 import { isStaff } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+import { formatBDT } from "@/lib/format";
+import { CUSTOMER_STATUS } from "@/lib/order-view";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,6 +20,9 @@ export default function AccountPage() {
       {/* সেশন পড়া রিকোয়েস্ট-নির্ভর, তাই Suspense-এর ভেতরে স্ট্রিম হয় */}
       <Suspense fallback={<Skeleton className="h-40 w-full" />}>
         <AccountDetails />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="mt-8 h-40 w-full" />}>
+        <OrderHistory />
       </Suspense>
     </section>
   );
@@ -37,7 +43,6 @@ async function AccountDetails() {
           <dt className="text-muted-foreground">ইমেইল</dt>
           <dd>{user.email ?? "—"}</dd>
         </dl>
-        <p className="text-muted-foreground text-sm">অর্ডার হিস্টোরি ও ঠিকানা বই ফেজ ৩-এ যোগ হবে।</p>
         <div className="flex gap-2">
           {isStaff(user.role) ? (
             <Button size="sm" nativeButton={false} render={<Link href="/admin" />}>
@@ -48,5 +53,70 @@ async function AccountDetails() {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+const dateFmt = new Intl.DateTimeFormat("bn-BD", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Dhaka",
+});
+
+async function OrderHistory() {
+  const user = await requireUser("/account");
+  const orders = await prisma.order.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: {
+      orderNumber: true,
+      status: true,
+      total: true,
+      createdAt: true,
+      _count: { select: { items: true } },
+    },
+  });
+
+  return (
+    <section className="mt-8">
+      <h2 className="font-display text-xl font-bold">আমার অর্ডার</h2>
+      {orders.length === 0 ? (
+        <p className="text-muted-foreground mt-3 rounded-xl border border-dashed p-6 text-center text-sm">
+          এই অ্যাকাউন্ট থেকে এখনো কোনো অর্ডার হয়নি। লগইন ছাড়া করা অর্ডার{" "}
+          <Link
+            href="/track-order"
+            className="text-brand font-medium underline-offset-4 hover:underline"
+          >
+            অর্ডার ট্র্যাক
+          </Link>{" "}
+          পেজে দেখা যাবে।
+        </p>
+      ) : (
+        <ul className="mt-3 grid gap-2">
+          {orders.map((o) => (
+            <li key={o.orderNumber}>
+              <Link
+                href={`/account/orders/${o.orderNumber}`}
+                className="bg-background hover:border-foreground/30 flex items-center justify-between gap-3 rounded-xl border p-3"
+              >
+                <span>
+                  <span className="block font-medium">{o.orderNumber}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {dateFmt.format(o.createdAt)} · {o._count.items}টি পণ্য
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block font-semibold">{formatBDT(o.total)}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {CUSTOMER_STATUS[o.status].label}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

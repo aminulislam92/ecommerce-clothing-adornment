@@ -15,13 +15,13 @@
 | `/cart` | কার্ট | 🌐 | ৩ | ✅ |
 | `/checkout` | চেকআউট (গেস্টও পারবে) | 🌐 | ৩ | ✅ |
 | `/order/success/[orderNumber]` | অর্ডার সম্পন্ন | 🌐 | ৩ | ✅ |
-| `/track-order` | অর্ডার ট্র্যাক (অর্ডার নম্বর + ফোন) | 🌐 | ৩ | ⏳ |
+| `/track-order` | অর্ডার ট্র্যাক (অর্ডার নম্বর + ফোন) | 🌐 | ৩ | ✅ |
 | `/account` | প্রোফাইল | 👤 | ১ | ✅ |
-| `/account/orders` | অর্ডার হিস্টোরি | 👤 | ৩ | ⏳ |
-| `/account/orders/[orderNumber]` | অর্ডারের বিস্তারিত | 👤 | ৩ | ⏳ |
+| `/account/orders` | অর্ডার হিস্টোরি | 👤 | ৩ | ✅ (`/account`-এর ভেতরে) |
+| `/account/orders/[orderNumber]` | অর্ডারের বিস্তারিত | 👤 | ৩ | ✅ |
 | `/account/addresses` | ঠিকানা বই | 👤 | ৩ | ⏳ |
 | `/account/wishlist` | উইশলিস্ট | 👤 | ৩ | ⏳ |
-| `/page/[slug]` | About, Privacy, Return Policy, Terms | 🌐 | ৪ | ⏳ |
+| `/page/[slug]` | About, Privacy, Return Policy, Terms | 🌐 | ৪ | ✅ |
 
 ## অথেনটিকেশন — `src/app/(auth)/`
 
@@ -35,7 +35,7 @@
 
 | রুট | পেজ | permission | ফেজ | অবস্থা |
 | --- | --- | --- | --- | --- |
-| `/admin` | ড্যাশবোর্ড | `dashboard:view` | ৪ | ✅ (প্লেসহোল্ডার) |
+| `/admin` | ড্যাশবোর্ড | `dashboard:view` | ৪ | ✅ |
 | `/admin/no-access` | অনুমতি নেই | 🛠️ | ১ | ✅ |
 | `/admin/products` | পণ্য তালিকা (`?q=&category=&status=&page=`) | `products:view` | ২ | ✅ |
 | `/admin/products/new` | নতুন পণ্য | `products:edit` | ২ | ✅ |
@@ -44,16 +44,16 @@
 | `/admin/brands` | ব্র্যান্ড | `products:edit` | ২ | ✅ |
 | `/admin/orders` | অর্ডার তালিকা (`?status=&q=`) | `orders:view` | ৩ | ✅ |
 | `/admin/orders/[id]` | অর্ডারের বিস্তারিত + স্ট্যাটাস | `orders:update` | ৩ | ✅ |
-| `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ⏳ |
-| `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ⏳ |
-| `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ⏳ |
-| `/admin/courier` | কুরিয়ার অর্ডার ও স্ট্যাটাস টাইমলাইন | `orders:view` | ৪ | ⏳ |
-| `/admin/reports/courier` | কুরিয়ার সেটেলমেন্ট | `reports:view` | ৪ | ⏳ |
-| `/admin/reports/stock` | স্টক রিপোর্ট (পণ্য/ভ্যারিয়েন্ট/ক্যাটাগরি/ব্র্যান্ড) | `reports:view` | ৪ | ⏳ |
-| `/admin/reports/products` | লাভজনক বনাম ঝুঁকিপূর্ণ পণ্য | `reports:view` | ৪ | ⏳ |
+| `/admin/orders/[id]/invoice` | প্রিন্টযোগ্য ইনভয়েস | `orders:view` | ৪ | ✅ |
+| `/admin/orders/[id]/edit` | অর্ডার এডিট (কুরিয়ারের আগে) | `orders:update` | ৪ | ✅ |
+| `/admin/customers/[phone]` | কাস্টমারের অর্ডার, ব্লক | `customers:view` | ৪ | ✅ |
+| `/admin/pages` | পেজ ও নীতি এডিট | `settings:manage` | ৪ | ✅ |
+| `/admin/orders/new` | ম্যানুয়াল অর্ডার (ফেসবুক/ফোন) | `orders:update` | ৪ | ✅ |
+| `/admin/returns` | সেলস রিটার্ন রিসিভ | `orders:update` | ৪ | ✅ |
+| `/admin/settings/integrations` | কুরিয়ার (Steadfast, Pathao) ও SMS-এর চাবি, webhook URL, সংযোগ পরীক্ষা | `settings:manage` | ৪ | ✅ |
 | `/admin/inbox` | ওমনিচ্যানেল ইনবক্স + AI | `orders:update` | ৭ | ⏳ |
-| `/admin/orders/incomplete` | Incomplete (অ্যাবান্ডনড) চেকআউট | `orders:view` | ৪ | ⏳ |
-| `/admin/orders/[id]/label` | কুরিয়ার লেবেল প্রিন্ট | `orders:view` | ৪ | ⏳ |
+| `/admin/orders/incomplete` | Incomplete (অ্যাবান্ডনড) চেকআউট | `orders:view` | ৪ | ✅ |
+| `/admin/labels?ids=…` / `?status=CONFIRMED` (আগের পরিকল্পনা: `/admin/orders/[id]/label`) | কুরিয়ার লেবেল প্রিন্ট | `orders:view` | ৪ | ✅ |
 | `/admin/complaints` | কমপ্লেইন | `orders:update` | ৬ | ⏳ |
 | `/admin/expenses` | খরচ | `reports:view` | ৬ | ⏳ |
 | `/admin/reports/team` | টিম পারফরম্যান্স ও ইউজার অ্যাক্টিভিটি | `reports:view` | ৬ | ⏳ |
@@ -62,12 +62,11 @@
 | `/admin/pos` | POS | `orders:update` | ৮ | ⏳ |
 | `/admin/hrm/*` | কর্মী, অ্যাটেনডেন্স, পে-রোল | নতুন `hrm:manage` | ৮ | ⏳ |
 | `/attendance` | কর্মীর মোবাইল চেক-ইন/আউট (সেলফি + GPS) | 👤 স্টাফ | ৮ | ⏳ |
-| `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ⏳ |
-| `/admin/customers/[id]` | কাস্টমারের বিস্তারিত | `customers:view` | ৪ | ⏳ |
-| `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ⏳ |
-| `/admin/staff` | স্টাফ অ্যাকাউন্ট | `staff:manage` | ৪ | ⏳ |
-| `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ⏳ |
-| `/admin/reports` | রিপোর্ট | `reports:view` | ৬ | ⏳ |
+| `/admin/customers` | কাস্টমার তালিকা | `customers:view` | ৪ | ✅ |
+| `/admin/coupons` | কুপন | `coupons:manage` | ৪ | ✅ |
+| `/admin/staff` | স্টাফ যোগ, রোল, পাসওয়ার্ড, বন্ধ/চালু | `staff:manage` | ৪ | ✅ |
+| `/admin/settings` | সাইট সেটিংস | `settings:manage` | ৪ | ✅ |
+| `/admin/reports?tab=sales\|products\|stock\|courier&range=7\|30\|90\|365&by=category\|brand` | রিপোর্ট: বিক্রি, পণ্য (সফলতা %), স্টক, কুরিয়ার/COD | `reports:view` | ৪ | ✅ |
 
 ## API রুট — `src/app/api/`
 
@@ -85,7 +84,8 @@
 | POST | `/api/upload` | ছবি আপলোড (`products:edit`) → `{ url }` | ২ | ✅ |
 | GET | `/uploads/[...path]` | আপলোড করা ছবি সার্ভ (১ বছর ক্যাশ) | ২ | ✅ |
 | GET | `/api/search?q=` | সার্চ সাজেশন (৬টি) | ২ | ✅ |
-| POST | `/api/webhooks/courier/[provider]` | কুরিয়ার স্ট্যাটাস আপডেট (Steadfast, Pathao) — সিক্রেট যাচাই | ৪ | ⏳ |
+| POST | `/api/webhooks/courier/steadfast` | Steadfast স্ট্যাটাস আপডেট — `Authorization: Bearer <টোকেন>` | ৪ | ✅ |
+| POST | `/api/webhooks/courier/pathao` | Pathao আপডেট — `X-PATHAO-Signature` যাচাই, 202 + integration secret হেডার | ৪ | ✅ |
 | GET/POST | `/api/webhooks/meta` | Facebook/Instagram/WhatsApp মেসেজ ও কমেন্ট | ৭ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |
 
@@ -101,11 +101,19 @@
 | `account.ts` | `updateProfile`, `saveAddress`, `toggleWishlist` | 👤 | ⏳ |
 | `admin/products.ts` | `saveProduct`, `setProductFlag`, `deleteProduct` (অর্ডার থাকলে নিষ্ক্রিয়) | `products:edit` | ✅ |
 | `admin/categories.ts` | `saveCategory`, `deleteCategory`, `saveBrand`, `deleteBrand` | `products:edit` | ✅ |
-| `admin/orders.ts` | `createManualOrder`, `updateOrder`, `updateOrderStatus` ✅ (ফেজ ৩), `addOrderNote`, `receiveReturn`, `bookCourier` | `orders:update` | ⏳ |
-| `admin/customers.ts` | `blockCustomer` | `customers:view` | ⏳ |
-| `admin/coupons.ts` | কুপন CRUD | `coupons:manage` | ⏳ |
-| `admin/staff.ts` | `createStaff`, `changeRole` | `staff:manage` | ⏳ |
-| `admin/settings.ts` | `updateSettings` | `settings:manage` | ⏳ |
+| `admin/orders.ts` | `updateOrderStatus`, `addOrderNote`, `receiveReturn` | `orders:update` | ✅ |
+| `admin/courier.ts` | `bookCourier`, `bookCourierBulk`, `bulkConfirm`, `refreshCourier`, `checkCourierFraud` | `orders:update` | ✅ |
+| `admin/payments.ts` | `addPayment` (`orders:update`), `removePayment` (`settings:manage`) | — | ✅ |
+| `admin/integrations.ts` | `saveIntegrationSettings`, `testIntegration`, `sendTestSms` | `settings:manage` | ✅ |
+| `admin/incomplete.ts` | অসম্পূর্ণ চেকআউট মোছা | `orders:update` | ✅ |
+| `password-reset.ts` | `requestResetCode`, `resetWithCode` | 🌐 | ✅ |
+| `admin/customers.ts` | `blockPhone`, `unblockPhone` | `customers:view` | ✅ |
+| `admin/order-edit.ts` | `updateOrder` | `orders:update` | ✅ |
+| `admin/manual-order.ts` | `createManualOrder`, `lookupCustomer`, `searchOrderProducts` | `orders:update` | ✅ |
+| `admin/pages.ts` | `savePage`, `resetPage` | `settings:manage` | ✅ |
+| `admin/coupons.ts` | `saveCoupon`, `setCouponActive`, `deleteCoupon` | `coupons:manage` | ✅ |
+| `admin/staff.ts` | `createStaff`, `changeStaffRole`, `setStaffActive`, `resetStaffPassword` | `staff:manage` | ✅ |
+| `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
 
 প্রতিটি অ্যাডমিন অ্যাকশনের প্রথম লাইন: `await requirePermission("...")`।
 

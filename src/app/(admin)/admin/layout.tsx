@@ -14,11 +14,15 @@ import { AdminMobileMenu, AdminSidebar } from "@/components/admin/admin-nav";
 const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin", label: "ড্যাশবোর্ড", permission: "dashboard:view" },
   { href: "/admin/orders", label: "অর্ডার", permission: "orders:view" },
+  { href: "/admin/returns", label: "রিটার্ন", permission: "orders:view" },
   { href: "/admin/products", label: "পণ্য", permission: "products:view" },
   { href: "/admin/categories", label: "ক্যাটাগরি", permission: "products:edit" },
   { href: "/admin/brands", label: "ব্র্যান্ড", permission: "products:edit" },
   { href: "/admin/customers", label: "কাস্টমার", permission: "customers:view" },
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },
+  { href: "/admin/reports", label: "রিপোর্ট", permission: "reports:view" },
+  { href: "/admin/pages", label: "পেজ ও নীতি", permission: "settings:manage" },
+  { href: "/admin/staff", label: "স্টাফ", permission: "staff:manage" },
   { href: "/admin/settings", label: "সেটিংস", permission: "settings:manage" },
 ];
 
@@ -47,6 +51,12 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           <AdminMobileMenu items={items} shopName={site.name} />
           <span className="truncate font-semibold md:hidden">{site.name}</span>
           <div className="ml-auto flex items-center gap-2">
+            {can(user.role, "orders:update") ? (
+              <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/admin/orders/new" />}>
+                <Plus /> <span className="hidden sm:inline">নতুন অর্ডার</span>
+                <span className="sm:hidden">অর্ডার</span>
+              </Button>
+            ) : null}
             {can(user.role, "products:edit") ? (
               <Button size="sm" nativeButton={false} render={<Link href="/admin/products/new" />}>
                 <Plus /> <span className="hidden sm:inline">নতুন পণ্য</span>

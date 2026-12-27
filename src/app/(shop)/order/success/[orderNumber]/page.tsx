@@ -87,7 +87,18 @@ async function Success({
         <p className="text-muted-foreground mt-4 text-sm">অর্ডারের বিস্তারিত জানতে আমাদের ফোন করুন।</p>
       )}
 
-      <div className="mt-6 grid gap-2 sm:grid-cols-2">
+      <p className="text-muted-foreground mt-6 text-sm">
+        অর্ডার নম্বরটি লিখে রাখুন — পরে{" "}
+        <Link
+          href={`/track-order?order=${orderNumber}`}
+          className="text-brand font-medium underline-offset-4 hover:underline"
+        >
+          অর্ডার ট্র্যাক
+        </Link>{" "}
+        পেজে অবস্থা দেখতে পারবেন।
+      </p>
+
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <Link
           href="/products"
           className="bg-brand text-brand-ink grid h-11 place-items-center rounded-full font-medium"

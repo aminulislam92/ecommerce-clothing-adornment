@@ -25,6 +25,15 @@ export default auth((req) => {
     return NextResponse.redirect(loginUrl());
   }
 
+  // বন্ধ করা অ্যাকাউন্টের পুরনো কুকি মুছে লগইন পেজ দেখানো (dal.ts expired=1 পাঠায়)
+  if (pathname === "/login" && req.nextUrl.searchParams.get("expired") === "1") {
+    const res = NextResponse.next();
+    for (const c of req.cookies.getAll()) {
+      if (c.name.includes("authjs.session-token")) res.cookies.delete(c.name);
+    }
+    return res;
+  }
+
   // লগইন করা ইউজার আবার লগইন/রেজিস্টার পেজে গেলে
   if ((pathname === "/login" || pathname === "/register") && user) {
     return NextResponse.redirect(new URL(isStaff(user.role) ? "/admin" : "/account", req.nextUrl));

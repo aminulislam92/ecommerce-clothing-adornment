@@ -91,13 +91,18 @@ git push origin develop        # → demo.aminsdev.com
 প্রোডাকশন: `develop` → `main` Pull Request → merge → অনুমোদন → ডেপ্লয়।
 হাতে চালাতে: GitHub → **Actions → Deploy to cPanel → Run workflow**।
 
-প্রথম ডেপ্লয়ের পর একবার seed (শুধু ডেমোতে):
+প্রথম ডেপ্লয়ের পর একবার seed (শুধু ডেমোতে) — দুই উপায়:
+
+1. GitHub → **Actions → Deploy to cPanel → Run workflow** → ব্রাঞ্চ `develop`, **seed** টিক দিন → Run। (`main`-এ seed কখনো চলবে না)
+2. অথবা SSH দিয়ে হাতে (ডিপ্লয়ের সাথে `seed.mjs` বান্ডেল হয়ে যায়):
 
 ```bash
 ssh -p 21098 <user>@<host>
 cd ~/demo-app && source ~/nodevenv/demo-app/24/bin/activate
-npx -y tsx prisma/seed.ts
+DATABASE_URL="postgresql://..." UPLOAD_DIR="$HOME/demo-app/uploads" node seed.mjs
 ```
+
+seed বারবার চালালেও ক্ষতি নেই — আগে থাকা জিনিস দ্বিতীয়বার বানায় না।
 
 ## ৪. যাচাই চেকলিস্ট
 
@@ -111,6 +116,8 @@ npx -y tsx prisma/seed.ts
 
 | লক্ষণ | কারণ ও সমাধান |
 | --- | --- |
+| "This page couldn't load" + লগে `P1010 User was denied access` | ডাটাবেস ইউজারকে ডাটাবেসে যুক্ত করা হয়নি (PostgreSQL Databases → Add User to Database) বা `DATABASE_URL`-এ নাম ভুল |
+| ছবি দেখায় না, `/uploads/...` 500, লগে `Cannot find module .../app/uploads/[...path]/route.js` | rsync-এর `--exclude` পাথ শুরুতে `/` ছাড়া দিলে যেকোনো গভীরতার `uploads` ফোল্ডার বাদ পড়ে — `--exclude="/uploads/"` লিখুন |
 | 503 / "Incomplete response" | অ্যাপ চালু হয়নি — cPanel-এ **Restart**; `~/demo-app/stderr.log` দেখুন |
 | `Cannot find module 'next'` | rsync অসম্পূর্ণ — `.next/standalone/node_modules` আছে কিনা দেখুন, আবার ডেপ্লয় |
 | CSS/ছবি লোড হয় না | `.next/static` ও `public` কপি হয়নি — deploy.yml-এর "Package" ধাপ দেখুন |
@@ -140,3 +147,27 @@ npx -y tsx prisma/seed.ts
 4. প্রথম ডেপ্লয় → অ্যাডমিন অ্যাকাউন্ট তৈরি → সেটিংসে লোগো, রং, ডেলিভারি চার্জ।
 5. পেমেন্ট গেটওয়ের লাইভ কী পেলে env-এ দিন — SSLCommerz: `SSLCZ_IS_LIVE=true`, SPG: `SPG_IS_LIVE=true`।
 6. ট্রেনিং সেশন + ইউজার ম্যানুয়াল হস্তান্তর।
+
+## প্রথম ক্লায়েন্ট: anayanest.com (environment `anayanest`)
+
+- [ ] cPanel: SSL (AutoSSL) চালু
+- [ ] cPanel: PostgreSQL ডাটাবেস + ইউজার, ইউজারকে ডাটাবেসে ALL PRIVILEGES
+- [ ] cPanel: SSH Access → ডিপ্লয়ের public key Import ও Authorize
+- [ ] cPanel: Setup Node.js App (Node 24, startup `server.js`, env vars — `DEMO_MODE` নয়)
+- [ ] GitHub: `anayanest` environment + ৮টি secret + Required reviewers (main-only)
+- [ ] `develop` → `main` Pull Request → merge → অনুমোদন → ডিপ্লয় সবুজ
+- [ ] cPanel Terminal: `create-admin.mjs` দিয়ে মালিকের অ্যাডমিন অ্যাকাউন্ট
+- [ ] অ্যাডমিন → সেটিংস: দোকানের নাম, লোগো, ফোন, ডেলিভারি চার্জ, পেজগুলো; তারপর পণ্য যোগ
+- [ ] cPanel ব্যাকআপে ডাটাবেস ও `uploads/` রাখা
+
+### প্রথম অ্যাডমিন (ডেমো ডাটা ছাড়া)
+
+প্রোডাকশনে seed চলে না। ডিপ্লয়ের পরে cPanel → Terminal:
+
+```bash
+cd ~/anaya-app
+source ~/nodevenv/anaya-app/24/bin/activate
+ADMIN_NAME="মালিকের নাম" ADMIN_PHONE=01XXXXXXXXX ADMIN_PASSWORD='শক্ত-পাসওয়ার্ড' node create-admin.mjs
+```
+
+`DATABASE_URL` cPanel Node.js App-এর env থেকে আসে না (Terminal আলাদা) — তাই কমান্ডের শুরুতে `DATABASE_URL="..."` যোগ করুন। একই নম্বরে আবার চালালে পাসওয়ার্ড রিসেট হয়।
