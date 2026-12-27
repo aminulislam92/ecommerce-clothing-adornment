@@ -10,6 +10,7 @@ import {
   type IntegrationsInput,
 } from "@/actions/admin/integrations";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -115,9 +116,8 @@ export function Secret({
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input
+      <PasswordInput
         id={id}
-        type="password"
         autoComplete="off"
         value={value}
         onChange={(e) => onChange(e.target.value)}
