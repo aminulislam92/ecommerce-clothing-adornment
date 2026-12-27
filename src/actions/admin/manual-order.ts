@@ -169,7 +169,15 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
         },
       });
       // এই নম্বরের অসম্পূর্ণ চেকআউট থাকলে তা এখন অর্ডার হয়ে গেছে
-      await tx.incompleteCheckout.deleteMany({ where: { phone: data.phone } });
+      await tx.incompleteCheckout.updateMany({
+        where: { phone: data.phone, status: { not: "CONVERTED" } },
+        data: {
+          status: "CONVERTED",
+          convertedOrderId: order.id,
+          handledById: user.id,
+          handledAt: new Date(),
+        },
+      });
       return order.id;
     });
   } catch (e) {

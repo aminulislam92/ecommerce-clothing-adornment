@@ -338,8 +338,16 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // কোন বিজ্ঞাপন/লিংক থেকে এসেছে — রিপোর্টের জন্য আলাদা কলাম, বাকিটা tracking-এ
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  // সার্ভার থেকে বিজ্ঞাপন প্ল্যাটফর্মে ইভেন্ট পাঠাতে: fbp, fbc, ttp, ttclid, gclid, gaCid, ip, ua, utmContent, utmTerm, landing
+  tracking    Json?
+
   @@index([status, createdAt])
   @@index([customerPhone])
+  @@index([utmCampaign])
 }
 
 model OrderItem {
@@ -426,19 +434,31 @@ model BlockedPhone {
 
 // চেকআউটে ফোন নম্বর দিয়ে অর্ডার শেষ করেননি — মালিক ফোন করে অর্ডার নিতে পারেন
 model IncompleteCheckout {
-  id        String   @id @default(cuid())
-  sessionId String   @unique // কার্ট কুকি
-  phone     String
-  name      String?
-  district  String? // ইংরেজি নাম
-  area      String?
-  address   String?
-  items     Json // [{ variantId, title, variantInfo, quantity, price }]
-  subtotal  Decimal  @db.Decimal(10, 2)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String    @id @default(cuid())
+  sessionId        String    @unique // কার্ট কুকি
+  phone            String
+  name             String?
+  district         String? // ইংরেজি নাম
+  area             String?
+  address          String?
+  items            Json // [{ variantId, title, variantInfo, quantity, price }]
+  subtotal         Decimal   @db.Decimal(10, 2)
+  // ফলো-আপ — NEW | CALLED | NO_ANSWER | CONVERTED | NOT_INTERESTED
+  status           String    @default("NEW")
+  note             String?
+  handledById      String?
+  handledAt        DateTime?
+  convertedOrderId String? // পরে একই নম্বরে অর্ডার হলে
+  source           String    @default("checkout") // checkout | cart (লগইন করা কাস্টমারের ফেলে রাখা কার্ট)
+  userId           String?
+  smsSentAt        DateTime? // রিকভারি SMS — একবারই
+  restoreToken     String?   @unique // কার্ট ফেরানোর লিংক
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([updatedAt])
+  @@index([phone])
+  @@index([status])
 }
 
 // কুরিয়ারের অবস্থার টাইমলাইন — বুকিং, webhook আর হাতে রিফ্রেশ থেকে
@@ -504,4 +524,19 @@ model UserAudit {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// বিজ্ঞাপন প্ল্যাটফর্মে পাঠানো সার্ভার ইভেন্ট — একই ইভেন্ট দুবার যায় না, ভুল হলে কারণ থাকে
+model MarketingEventLog {
+  id        String   @id @default(cuid())
+  platform  String // meta | tiktok | ga4
+  event     String
+  eventId   String
+  status    String // SENT | FAILED
+  response  String?
+  orderId   String?
+  createdAt DateTime @default(now())
+
+  @@unique([platform, event, eventId])
+  @@index([createdAt])
 }

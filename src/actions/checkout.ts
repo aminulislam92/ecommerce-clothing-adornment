@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+
 import type { z } from "zod";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,6 +21,8 @@ import { checkoutSchema, normalizePhone, type CheckoutInput } from "@/validation
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 import { getIntegrations, isOnlinePaymentOn } from "@/lib/integrations";
 import { MAX_ADDRESSES } from "@/lib/addresses";
+import { readAttribution } from "@/lib/attribution";
+import { sendOrderEvent } from "@/lib/order-events";
 import { expireUnpaidOnline, startOnlinePayment } from "@/lib/payment/online";
 
 async function findCoupon(code: string) {
@@ -100,6 +104,9 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   }
   const totals = computeTotals(subtotal, deliveryChargeFor(zone, site), discount);
   const user = await getCurrentUser();
+  // কোন বিজ্ঞাপন/লিংক থেকে এসেছেন — রিপোর্ট আর সার্ভার ইভেন্টের জন্য
+  const attr = await readAttribution();
+  const referer = (await headers()).get("referer");
 
   let orderNumber = "";
   let orderId = "";
@@ -127,6 +134,10 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
           orderNumber: number,
           userId: user?.id ?? null,
           source: "WEBSITE",
+          utmSource: attr.utmSource,
+          utmMedium: attr.utmMedium,
+          utmCampaign: attr.utmCampaign,
+          tracking: { ...attr.tracking, url: referer?.slice(0, 300) ?? null },
           paymentMethod: online ? "SSLCOMMERZ" : "COD",
           deliveryZone: zone,
           customerName: data.name,
@@ -164,9 +175,13 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
         },
       });
       await tx.cartItem.deleteMany({ where: { cart: { sessionId: sid } } });
-      // অর্ডার হয়ে গেছে — অসম্পূর্ণ তালিকা থেকে সরানো
-      await tx.incompleteCheckout.deleteMany({
-        where: { OR: [{ sessionId: sid }, { phone: data.phone }] },
+      // অর্ডার হয়ে গেছে — অসম্পূর্ণ তালিকায় "উদ্ধার হয়েছে" (একই কার্ট বা একই নম্বর)
+      await tx.incompleteCheckout.updateMany({
+        where: {
+          OR: [{ sessionId: sid }, { phone: data.phone }],
+          status: { not: "CONVERTED" },
+        },
+        data: { status: "CONVERTED", convertedOrderId: created.id },
       });
       return { orderNumber: number, orderId: created.id };
     }));
@@ -186,6 +201,8 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
     maxAge: 60 * 60 * 24,
   });
   if (user && data.saveAddress) await rememberAddress(user.id, data).catch(() => {});
+  // বিজ্ঞাপন প্ল্যাটফর্মে Purchase/Lead — উত্তর পাঠানোর পরে, কাস্টমারকে অপেক্ষা করতে হয় না
+  after(() => sendOrderEvent(orderId, "placed"));
 
   if (online) {
     // মালিককে খবর যায় টাকা আসার পর (confirmPayment) — না দিলে অর্ডার নিজে বাতিল হয়
@@ -241,10 +258,28 @@ export async function saveCheckoutDraft(input: {
     })),
     subtotal: lines.reduce((s, l) => s + l.price * l.quantity, 0),
   };
+  const user = await getCurrentUser();
+  const prev = await prisma.incompleteCheckout.findUnique({
+    where: { sessionId: sid },
+    select: { status: true },
+  });
+  // আগের খসড়া অর্ডার হয়ে গেছে বা "আগ্রহী নন" ছিল — এটা নতুন চেষ্টা
+  const fresh =
+    prev && (prev.status === "CONVERTED" || prev.status === "NOT_INTERESTED")
+      ? {
+          status: "NEW",
+          note: null,
+          handledById: null,
+          handledAt: null,
+          convertedOrderId: null,
+          smsSentAt: null,
+          restoreToken: null,
+        }
+      : {};
   await prisma.incompleteCheckout.upsert({
     where: { sessionId: sid },
-    create: { sessionId: sid, ...data },
-    update: data,
+    create: { sessionId: sid, userId: user?.id ?? null, ...data },
+    update: { ...data, ...fresh, ...(user ? { userId: user.id } : {}) },
   });
 }
 

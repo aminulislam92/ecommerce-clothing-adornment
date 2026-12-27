@@ -5,6 +5,13 @@ import { MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import { getCartCount } from "@/lib/cart";
 import { BottomNav } from "@/components/shop/bottom-nav";
 import { getCategoryTree, getSite } from "@/lib/catalog";
+import { getMarketingPublic } from "@/lib/marketing";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  TiktokIcon,
+  YoutubeIcon,
+} from "@/components/shop/social-icons";
 import { formatBDT, toBnDigits } from "@/lib/format";
 import { SearchBox } from "@/components/shop/search-box";
 import { MobileMenu } from "@/components/shop/mobile-menu";
@@ -115,7 +122,19 @@ export function HeaderSkeleton() {
 
 export async function SiteFooter() {
   await connection();
-  const [site, categories] = await Promise.all([getSite(), getCategoryTree()]);
+  const [site, categories, mk] = await Promise.all([
+    getSite(),
+    getCategoryTree(),
+    getMarketingPublic(),
+  ]);
+  const socials = (
+    [
+      ["facebook", "ফেসবুক পেজ", FacebookIcon],
+      ["instagram", "ইনস্টাগ্রাম", InstagramIcon],
+      ["tiktok", "টিকটক", TiktokIcon],
+      ["youtube", "ইউটিউব", YoutubeIcon],
+    ] as const
+  ).filter(([k]) => mk.social[k]);
   return (
     <footer className="bg-shelf mt-12 border-t pb-20 md:pb-0">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
@@ -131,6 +150,24 @@ export async function SiteFooter() {
                 {site.phone}
               </a>
             </p>
+          ) : null}
+          {socials.length ? (
+            <ul className="mt-3 flex gap-2" aria-label="সোশ্যাল মিডিয়া">
+              {socials.map(([k, label, Icon]) => (
+                <li key={k}>
+                  <a
+                    href={mk.social[k]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    title={label}
+                    className="bg-background hover:text-brand grid size-9 place-items-center rounded-full border"
+                  >
+                    <Icon className="size-4" />
+                  </a>
+                </li>
+              ))}
+            </ul>
           ) : null}
           <p className="mt-3 text-sm">
             <Link

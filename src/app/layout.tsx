@@ -3,6 +3,7 @@ import { Baloo_Da_2, Geist, Geist_Mono, Hind_Siliguri } from "next/font/google";
 import { connection } from "next/server";
 import { Toaster } from "@/components/ui/sonner";
 import { getSite } from "@/lib/catalog";
+import { getMarketingPublic } from "@/lib/marketing";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -26,10 +27,14 @@ const baloo = Baloo_Da_2({
 // তাই মেটাডেটা বাকি স্ট্রিমের সাথে আসে।
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
-  const site = await getSite();
+  const [site, mk] = await Promise.all([getSite(), getMarketingPublic()]);
   return {
     title: { default: site.name, template: `%s | ${site.name}` },
     description: `${site.name} — অনলাইনে অর্ডার করুন, সারা দেশে ক্যাশ অন ডেলিভারি`,
+    // Meta Business-এ ডোমেইন যাচাই
+    ...(mk.domainVerification
+      ? { other: { "facebook-domain-verification": mk.domainVerification } }
+      : {}),
     // সেটিংসের আইকন → লোগো → public/favicon.ico (app/favicon.ico রাখা যাবে না, সেটা এটাকে ঢেকে দেয়)
     icons: {
       icon: site.favicon ?? site.logo ?? "/favicon.ico",

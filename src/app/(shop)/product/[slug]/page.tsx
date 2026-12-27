@@ -7,9 +7,11 @@ import { RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { getProduct, getRelated, getSite } from "@/lib/catalog";
 import { formatBDT } from "@/lib/format";
 import { ProductGallery } from "@/components/shop/product-gallery";
+import { ShareButtons } from "@/components/shop/share-buttons";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { Shelf } from "@/components/shop/shelf";
 import { WishlistButton } from "@/components/shop/wishlist-button";
+import { ViewContentTracker } from "@/components/shop/view-content-tracker";
 import { getCurrentUser } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
@@ -67,6 +69,7 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
 
   return (
     <div className="mx-auto max-w-6xl">
+      <ViewContentTracker productId={p.id} name={title} price={lowest} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -118,6 +121,10 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
               phone={site.phone}
               productUrl={`${siteUrl}/product/${p.slug}`}
             />
+          </div>
+
+          <div className="mt-5">
+            <ShareButtons url={`${siteUrl}/product/${p.slug}`} title={title} />
           </div>
 
           <ul className="mt-8 grid gap-3 border-t pt-6 text-sm">

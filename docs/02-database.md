@@ -190,3 +190,9 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `PasswordResetOtp.purpose` (reset | phone), `target` (নতুন নম্বর)
 - নতুন `UserAudit` — কে, কার, কী বদলেছেন (পাসওয়ার্ড কখনো লেখা হয় না)
 
+### migration — `20261227132304_marketing_recovery`
+- `IncompleteCheckout`: `status` (NEW/CALLED/NO_ANSWER/CONVERTED/NOT_INTERESTED), `note`, `handledById`, `handledAt`, `convertedOrderId`, `source` (checkout/cart), `userId`, `smsSentAt`, `restoreToken` (unique); index `phone`, `status`। অর্ডার হলে মোছা হয় না, CONVERTED হয়
+- `Order`: `utmSource`, `utmMedium`, `utmCampaign` (index), `tracking` Json (fbp, fbc, ttp, ttclid, gclid, gaCid, ip, ua, landing, url)
+- নতুন `MarketingEventLog` (platform, event, eventId, status, response, orderId; unique platform+event+eventId) — একই ইভেন্ট দুবার যায় না, ৬০ দিনে মোছে
+- `Setting` key `marketing` (টোকেন এনক্রিপ্ট), `cron` (ক্রনের চাবি, নিজে তৈরি)
+

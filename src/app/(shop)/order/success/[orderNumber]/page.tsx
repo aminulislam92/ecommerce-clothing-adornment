@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getMarketingPublic } from "@/lib/marketing";
+import { orderEventFor } from "@/lib/order-events";
+import { OrderTracker } from "@/components/shop/order-tracker";
 import { CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { LAST_ORDER_COOKIE } from "@/lib/cart";
@@ -41,10 +44,32 @@ async function Success({
   if (order && order.paymentMethod === "SSLCOMMERZ" && order.paymentStatus !== "PAID")
     redirect(`/order/pay/${orderNumber}`);
   const prepaid = !!order && order.paymentStatus === "PAID";
+  const mk = await getMarketingPublic();
+  const ev = order
+    ? orderEventFor(
+        order.paymentMethod === "SSLCOMMERZ" ? "paid" : "placed",
+        order,
+        mk.purchaseMode,
+      )
+    : null;
 
   return (
     <div className="bg-background rounded-2xl border p-6 text-center">
       <CheckCircle2 className="mx-auto size-14 text-emerald-600" strokeWidth={1.6} />
+      {order && ev && (ev.name === "Purchase" || ev.name === "Lead") ? (
+        <OrderTracker
+          name={ev.name}
+          eventId={ev.eventId}
+          orderNumber={order.orderNumber}
+          value={Number(order.total)}
+          items={order.items.map((i) => ({
+            id: i.variantId ?? i.productName,
+            name: i.productName,
+            price: Number(i.unitPrice),
+            quantity: i.quantity,
+          }))}
+        />
+      ) : null}
       <h1 className="font-display mt-3 text-2xl font-bold">ধন্যবাদ! অর্ডার পেয়েছি</h1>
       <p className="text-muted-foreground mt-1 text-sm">
         অর্ডার নম্বর <span className="text-foreground font-semibold">{orderNumber}</span>
@@ -61,8 +86,8 @@ async function Success({
             </p>
           ) : (
             <p className="bg-shelf rounded-xl p-3 text-sm">
-              শীঘ্রই <span className="font-medium">{maskPhone(order.customerPhone)}</span> নম্বরে
-              ফোন করে অর্ডার কনফার্ম করা হবে। পণ্য হাতে পেয়ে{" "}
+              শীঘ্রই <span className="font-medium">{maskPhone(order.customerPhone)}</span> নম্বরে ফোন
+              করে অর্ডার কনফার্ম করা হবে। পণ্য হাতে পেয়ে{" "}
               <span className="font-medium">{formatBDT(order.total)}</span> পরিশোধ করবেন।
             </p>
           )}

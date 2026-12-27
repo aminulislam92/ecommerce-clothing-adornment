@@ -56,7 +56,7 @@ export type IntegrationsView = {
 
 type Errors = Record<string, string[] | undefined>;
 
-function Card({
+export function SettingsCard({
   title,
   ready,
   hint,
@@ -99,7 +99,7 @@ function Card({
   );
 }
 
-function Secret({
+export function Secret({
   id,
   label,
   mask,
@@ -128,7 +128,7 @@ function Secret({
   );
 }
 
-function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-1">
       <span className="text-muted-foreground text-xs">{label}</span>
@@ -149,7 +149,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Toggle({
+export function Toggle({
   label,
   checked,
   onChange,
@@ -268,7 +268,7 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
         </p>
       </section>
 
-      <Card
+      <SettingsCard
         title="অনলাইন পেমেন্ট (SSLCommerz)"
         ready={view.sslcommerz.ready}
         hint="বিকাশ, নগদ, রকেট, কার্ড ও ব্যাংক — SSLCommerz মার্চেন্ট অ্যাকাউন্টের Store ID ও Store Password।"
@@ -304,9 +304,9 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
           onChange={(x) => set("sslcommerz", { enabled: x })}
         />
         <CopyField label="SSLCommerz প্যানেলে IPN URL" value={view.sslcommerz.ipnUrl} />
-      </Card>
+      </SettingsCard>
 
-      <Card
+      <SettingsCard
         title="স্টিডফাস্ট (Steadfast)"
         ready={view.steadfast.ready}
         hint="Steadfast মার্চেন্ট প্যানেল → API থেকে API Key ও Secret Key।"
@@ -341,9 +341,9 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
             চাবি সেভ করলে Webhook-এর ঠিকানা আর টোকেন এখানে দেখাবে।
           </p>
         )}
-      </Card>
+      </SettingsCard>
 
-      <Card
+      <SettingsCard
         title="পাঠাও (Pathao)"
         ready={view.pathao.ready}
         hint="পাঠাও মার্চেন্ট প্যানেল → Developers API থেকে Client ID/Secret; ইউজারনেম-পাসওয়ার্ড মার্চেন্ট লগইনের।"
@@ -408,9 +408,9 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
           onChange={(x) => set("pathao", { sandbox: x })}
         />
         <CopyField label="পাঠাও প্যানেলে Webhook URL" value={view.pathao.webhookUrl} />
-      </Card>
+      </SettingsCard>
 
-      <Card
+      <SettingsCard
         title="SMS"
         ready={view.sms.ready}
         hint="চাবি না থাকলে SMS শুধু লগে লেখা হয় — কোনো খরচ নেই।"
@@ -496,7 +496,7 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
             টেস্ট SMS
           </button>
         </div>
-      </Card>
+      </SettingsCard>
 
       {Object.keys(errors).length ? (
         <p role="alert" className="bg-destructive/10 text-destructive rounded-lg p-3 text-sm">

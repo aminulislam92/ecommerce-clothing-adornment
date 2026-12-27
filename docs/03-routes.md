@@ -120,8 +120,22 @@
 | `profile.ts` | `updateProfile`, `changePassword`, `requestPhoneChange`, `confirmPhoneChange` | লগইন | ✅ |
 | `account.ts` | `saveAddress`, `deleteAddress`, `setDefaultAddress`, `toggleWishlist` | লগইন | ✅ |
 | `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
+| `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
+| `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
+| `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
 
 প্রতিটি অ্যাডমিন অ্যাকশনের প্রথম লাইন: `await requirePermission("...")`।
+
+## মার্কেটিং রুট
+
+| রুট | কাজ |
+|---|---|
+| `/admin/settings/marketing` | পিক্সেল, CAPI, GA4, TikTok, সোশ্যাল লিংক, ফিড, রিকভারি SMS, ক্রন কমান্ড |
+| `/admin/reports?tab=ads` | উৎস/ক্যাম্পেইন অনুযায়ী অর্ডার, বিক্রি, ডেলিভারি, ফেরত |
+| `/admin/orders/incomplete?f=open\|converted\|lost` | অসম্পূর্ণ অর্ডার — ফলো-আপ, নোট, উদ্ধার |
+| `/cart/restore/[token]` | রিকভারি SMS-এর লিংক — পণ্য কার্টে ফিরিয়ে চেকআউটে |
+| `/api/cron?key=…` | cPanel ক্রন (প্রতি ১৫ মিনিট): অনলাইন পেমেন্টের মেয়াদ, ফেলে রাখা কার্ট, রিকভারি SMS, পুরনো খসড়া/লগ মোছা; চাবি `Setting.cron` বা `CRON_SECRET` |
+| `/feeds/facebook.xml` | Meta/Google ক্যাটালগ ফিড — প্রতি ভ্যারিয়েন্ট একটা আইটেম |
 
 ## `src/proxy.ts`-এর matcher
 

@@ -1,4 +1,6 @@
 import { revalidateTag, updateTag } from "next/cache";
+import { after } from "next/server";
+import { sendOrderEvent } from "@/lib/order-events";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { NEXT_STATUS, RESTOCK_STATUSES, STATUS_LABEL } from "@/lib/order-status";
@@ -60,6 +62,16 @@ export async function transitionOrder(opts: {
     throw e;
   }
   if (restock) refreshCatalog();
+
+  // "ডেলিভারিতে Purchase" মোডে বিজ্ঞাপন প্ল্যাটফর্মে বিক্রি জানানো
+  if (opts.next === "DELIVERED") {
+    try {
+      after(() => sendOrderEvent(order.id, "delivered"));
+    } catch {
+      // রিকোয়েস্টের বাইরে (স্ক্রিপ্ট) — সাথে সাথেই
+      void sendOrderEvent(order.id, "delivered");
+    }
+  }
 
   if (!opts.silent) {
     const due = Math.max(0, Number(order.total) - Number(order.advancePaid));

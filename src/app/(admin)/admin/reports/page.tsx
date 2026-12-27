@@ -7,7 +7,10 @@ import { COURIER_LABEL, type CourierId } from "@/lib/courier/types";
 import {
   RANGES,
   SOURCE_LABEL,
+  adSourceLabel,
+  adsReport,
   courierReport,
+  isPaidMedium,
   parseRange,
   productReport,
   rangeStart,
@@ -24,6 +27,7 @@ const TABS = [
   { value: "products", label: "পণ্য" },
   { value: "stock", label: "স্টক" },
   { value: "courier", label: "কুরিয়ার" },
+  { value: "ads", label: "বিজ্ঞাপন ও উৎস" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
@@ -127,6 +131,7 @@ async function Reports({
       {tab === "products" ? <Products from={from} /> : null}
       {tab === "stock" ? <Stock by={by} /> : null}
       {tab === "courier" ? <Courier from={from} /> : null}
+      {tab === "ads" ? <Ads from={from} /> : null}
     </div>
   );
 }
@@ -398,6 +403,75 @@ async function Courier({ from }: { from: Date }) {
       </TableWrap>
       <p className="text-muted-foreground text-xs">
         কুরিয়ারের পেমেন্ট আসলে কুরিয়ারের প্যানেলের সাথে “আদায়” মিলিয়ে নিন। টাকা = বিল − অগ্রিম।
+      </p>
+    </>
+  );
+}
+
+async function Ads({ from }: { from: Date }) {
+  const rows = await adsReport(from);
+  if (rows.length === 0) return <Empty text="এই সময়ে ওয়েবসাইটে কোনো অর্ডার আসেনি।" />;
+  const paid = rows.filter((r) => isPaidMedium(r.medium));
+  const sum = (rs: typeof rows, k: "orders" | "delivered" | "deliveredRevenue") =>
+    rs.reduce((s, r) => s + r[k], 0);
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Box
+          label="বিজ্ঞাপন থেকে অর্ডার"
+          value={num(sum(paid, "orders"))}
+          sub={`মোট ওয়েবসাইট অর্ডার ${num(sum(rows, "orders"))}`}
+        />
+        <Box label="বিজ্ঞাপনের অর্ডার ডেলিভারি" value={num(sum(paid, "delivered"))} sub="আসল বিক্রি" />
+        <Box
+          label="বিজ্ঞাপন থেকে আসল বিক্রি"
+          value={formatBDT(sum(paid, "deliveredRevenue"))}
+          sub="ডেলিভারি হওয়া অর্ডারের টাকা"
+        />
+      </div>
+      <TableWrap>
+        <thead className="border-b">
+          <tr>
+            <th className={th}>উৎস</th>
+            <th className={th}>ক্যাম্পেইন</th>
+            <th className={thR}>অর্ডার</th>
+            <th className={thR}>বিক্রি (বাতিল ছাড়া)</th>
+            <th className={thR}>ডেলিভারি</th>
+            <th className={thR}>ফেরত</th>
+            <th className={thR}>বাতিল</th>
+            <th className={thR}>সফলতা</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((r) => (
+            <tr key={`${r.source}|${r.campaign ?? ""}`}>
+              <td className={td}>
+                {adSourceLabel(r.source)}
+                {isPaidMedium(r.medium) ? (
+                  <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
+                    বিজ্ঞাপন
+                  </span>
+                ) : null}
+              </td>
+              <td className={cn(td, "max-w-56 truncate")} title={r.campaign ?? undefined}>
+                {r.campaign ?? "—"}
+              </td>
+              <td className={tdR}>{num(r.orders)}</td>
+              <td className={tdR}>{formatBDT(r.revenue)}</td>
+              <td className={tdR}>{num(r.delivered)}</td>
+              <td className={tdR}>{r.returned ? num(r.returned) : "—"}</td>
+              <td className={tdR}>{r.cancelled ? num(r.cancelled) : "—"}</td>
+              <td className={cn(tdR, rateTone(r.successRate))}>
+                {r.successRate === null ? "—" : `${num(r.successRate)}%`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </TableWrap>
+      <p className="text-muted-foreground text-xs">
+        বিজ্ঞাপনের লিংকে utm_source আর utm_campaign দিলে ক্যাম্পেইন আলাদা দেখায়। ফেসবুক বিজ্ঞাপনে URL
+        parameters-এ দিন: utm_source=facebook&amp;utm_medium=paid&amp;utm_campaign=
+        {"{{campaign.name}}"}
       </p>
     </>
   );

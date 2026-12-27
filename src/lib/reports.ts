@@ -268,3 +268,83 @@ export const SOURCE_LABEL: Record<string, string> = {
   TIKTOK: "টিকটক",
   OTHER: "অন্যান্য",
 };
+
+// ---------- বিজ্ঞাপন / উৎস ----------
+export type AdsRow = {
+  source: string; // utmSource, না থাকলে "direct"
+  medium: string | null;
+  campaign: string | null;
+  orders: number;
+  revenue: number; // বাতিল ছাড়া
+  delivered: number;
+  deliveredRevenue: number;
+  returned: number;
+  cancelled: number;
+  successRate: number | null;
+};
+
+/** ওয়েবসাইটের অর্ডার — কোন বিজ্ঞাপন/লিংক থেকে এসেছে (শেষ বিজ্ঞাপন-ক্লিক) */
+export async function adsReport(from: Date): Promise<AdsRow[]> {
+  const rows = await prisma.$queryRaw<
+    {
+      source: string;
+      medium: string | null;
+      campaign: string | null;
+      orders: bigint;
+      revenue: unknown;
+      delivered: bigint;
+      dRevenue: unknown;
+      returned: bigint;
+      cancelled: bigint;
+    }[]
+  >`
+    SELECT COALESCE(LOWER("utmSource"), 'direct') AS source,
+           MAX("utmMedium") AS medium,
+           "utmCampaign" AS campaign,
+           COUNT(*) AS orders,
+           COALESCE(SUM(total) FILTER (WHERE status <> 'CANCELLED'), 0) AS revenue,
+           COUNT(*) FILTER (WHERE status = 'DELIVERED') AS delivered,
+           COALESCE(SUM(total) FILTER (WHERE status = 'DELIVERED'), 0) AS "dRevenue",
+           COUNT(*) FILTER (WHERE status IN ('RETURN_PENDING','RETURNED')) AS returned,
+           COUNT(*) FILTER (WHERE status = 'CANCELLED') AS cancelled
+    FROM "Order"
+    WHERE "createdAt" >= ${from} AND source = 'WEBSITE'
+    GROUP BY 1, 3
+    ORDER BY orders DESC
+    LIMIT 100`;
+  return rows.map((r) => {
+    const delivered = n(r.delivered);
+    const returned = n(r.returned);
+    return {
+      source: r.source,
+      medium: r.medium,
+      campaign: r.campaign,
+      orders: n(r.orders),
+      revenue: n(r.revenue),
+      delivered,
+      deliveredRevenue: n(r.dRevenue),
+      returned,
+      cancelled: n(r.cancelled),
+      successRate:
+        delivered + returned > 0 ? Math.round((delivered / (delivered + returned)) * 100) : null,
+    };
+  });
+}
+
+const AD_SOURCE: Record<string, string> = {
+  direct: "সরাসরি / অজানা",
+  facebook: "ফেসবুক",
+  fb: "ফেসবুক",
+  instagram: "ইনস্টাগ্রাম",
+  ig: "ইনস্টাগ্রাম",
+  tiktok: "টিকটক",
+  google: "গুগল",
+  youtube: "ইউটিউব",
+  messenger: "মেসেঞ্জার",
+  whatsapp: "WhatsApp",
+  sms: "SMS",
+  recovery: "রিকভারি SMS",
+};
+export const adSourceLabel = (s: string) => AD_SOURCE[s.toLowerCase()] ?? s;
+export const isPaidMedium = (m: string | null) =>
+  !!m && /^(paid|cpc|ppc|cpm|ads?|paid_social|paidsocial)$/i.test(m);
