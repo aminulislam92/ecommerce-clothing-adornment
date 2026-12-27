@@ -3,9 +3,11 @@
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { findVariants, type VariantPick } from "@/lib/variant-search";
 import { requirePermission } from "@/lib/dal";
 import { logMovement, syncProductTotals } from "@/lib/order-stock";
-import type { ActionResult } from "@/lib/action-result";
+import { validationError, type ActionResult } from "@/lib/action-result";
+import { adjustSchema } from "@/validations/purchase";
 
 const money = z
   .union([z.literal(""), z.null(), z.coerce.number()])
@@ -77,4 +79,54 @@ export async function saveStockSheet(input: unknown): Promise<ActionResult<{ sav
     message: `${rows.length.toLocaleString("bn-BD")}টি সারি সেভ হয়েছে`,
     data: { saved: rows.length },
   };
+}
+
+/** হাতে সমন্বয় — নষ্ট, হারানো, বা অন্য কারণে কম/বেশি (কারণ লিখতে হয়) */
+export async function adjustStock(input: unknown): Promise<ActionResult> {
+  const user = await requirePermission("inventory:manage");
+  const p = adjustSchema.safeParse(input);
+  if (!p.success) return validationError(p.error);
+  const d = p.data;
+  const change = d.reason === "ADJUST" ? d.quantity : -Math.abs(d.quantity);
+  try {
+    await prisma.$transaction(async (tx) => {
+      // কমানোর বেলায় শর্তসহ — স্টকের চেয়ে বেশি কমানো যায় না
+      const res = await tx.productVariant.updateMany({
+        where: { id: d.variantId, ...(change < 0 ? { stock: { gte: -change } } : {}) },
+        data: { stock: { increment: change } },
+      });
+      if (res.count === 0) {
+        const v = await tx.productVariant.findUnique({
+          where: { id: d.variantId },
+          select: { stock: true },
+        });
+        throw new AdjustError(
+          v ? `স্টকে আছে মাত্র ${v.stock.toLocaleString("bn-BD")}টি` : "পণ্য পাওয়া যায়নি",
+        );
+      }
+      const v = await tx.productVariant.findUniqueOrThrow({
+        where: { id: d.variantId },
+        select: { id: true, productId: true, sku: true, label: true, stock: true },
+      });
+      await logMovement(tx, v, change, { reason: d.reason, userId: user.id, note: d.note || null });
+      await syncProductTotals(tx, v.productId);
+    });
+  } catch (e) {
+    if (e instanceof AdjustError)
+      return { ok: false, error: "", fieldErrors: { quantity: [e.message] } };
+    throw e;
+  }
+  updateTag("catalog");
+  refresh();
+  return {
+    ok: true,
+    message: `স্টক ${change > 0 ? "বাড়ানো" : "কমানো"} হয়েছে (${change > 0 ? "+" : "−"}${Math.abs(change).toLocaleString("bn-BD")})`,
+  };
+}
+
+class AdjustError extends Error {}
+
+export async function searchStockVariants(q: string): Promise<VariantPick[]> {
+  await requirePermission("inventory:manage");
+  return findVariants(q, 15);
 }

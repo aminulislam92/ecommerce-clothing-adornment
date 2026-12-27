@@ -248,10 +248,11 @@ model ProductVariant {
   isActive   Boolean  @default(true)
   position   Int      @default(0)
 
-  cartItems  CartItem[]
-  orderItems OrderItem[]
-  options    VariantOption[]
-  movements  StockMovement[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+  options       VariantOption[]
+  movements     StockMovement[]
+  purchaseItems PurchaseItem[]
 
   @@index([productId, position])
 }
@@ -659,4 +660,88 @@ model MarketingEventLog {
 
   @@unique([platform, event, eventId])
   @@index([createdAt])
+}
+
+// ───────── ক্রয় ও সাপ্লায়ার ─────────
+
+model Supplier {
+  id        String            @id @default(cuid())
+  name      String
+  phone     String?
+  address   String?
+  note      String?
+  isActive  Boolean           @default(true)
+  purchases Purchase[]
+  payments  SupplierPayment[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([name])
+}
+
+enum PurchaseStatus {
+  DRAFT // খসড়া — স্টকে কিছু হয়নি, বাকিতে গোনা হয় না
+  ORDERED // সাপ্লায়ারকে অর্ডার দেওয়া হয়েছে
+  PARTIAL // কিছু মাল এসেছে
+  RECEIVED // সব মাল এসেছে (বা বাকিটা আর আসবে না বলে বন্ধ)
+  CANCELLED
+}
+
+model Purchase {
+  id          String            @id @default(cuid())
+  number      String            @unique
+  supplierId  String?
+  supplier    Supplier?         @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  status      PurchaseStatus    @default(DRAFT)
+  expectedAt  DateTime?
+  orderedAt   DateTime?
+  receivedAt  DateTime?
+  subtotal    Decimal           @default(0) @db.Decimal(12, 2)
+  extraCost   Decimal           @default(0) @db.Decimal(12, 2) // গাড়ি ভাড়া, কুরিয়ার — পণ্যের দামে ভাগ হয়
+  discount    Decimal           @default(0) @db.Decimal(12, 2)
+  total       Decimal           @default(0) @db.Decimal(12, 2)
+  note        String?
+  createdById String?
+  items       PurchaseItem[]
+  payments    SupplierPayment[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@index([supplierId, createdAt])
+}
+
+model PurchaseItem {
+  id         String          @id @default(cuid())
+  purchaseId String
+  purchase   Purchase        @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  variantId  String?
+  variant    ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  // অর্ডারের সময়ের নাম — পণ্য বদলালেও ক্রয়ের কাগজ ঠিক থাকে
+  title      String
+  label      String?
+  sku        String
+  quantity   Int
+  received   Int             @default(0)
+  unitCost   Decimal         @db.Decimal(10, 2)
+
+  @@index([purchaseId])
+  @@index([variantId])
+}
+
+model SupplierPayment {
+  id         String    @id @default(cuid())
+  supplierId String
+  supplier   Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseId String?
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  amount     Decimal   @db.Decimal(12, 2)
+  method     String // CASH, BKASH, NAGAD, BANK, OTHER
+  note       String?
+  paidAt     DateTime  @default(now())
+  userId     String?
+  createdAt  DateTime  @default(now())
+
+  @@index([supplierId, paidAt])
+  @@index([purchaseId])
 }

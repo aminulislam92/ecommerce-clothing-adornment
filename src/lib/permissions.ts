@@ -17,6 +17,9 @@ const PERMISSIONS = {
   // ইউজার নিয়ন্ত্রণ: ম্যানেজার দেখতে ও কাস্টমারের নাম/লগইন বন্ধ করতে পারেন, বাকি সব শুধু অ্যাডমিন
   "users:view": ["MANAGER", "ADMIN"],
   "users:manage": ["ADMIN"],
+  // ক্রয়, সাপ্লায়ার ও স্টক সমন্বয়
+  "purchases:manage": ["MANAGER", "ADMIN"],
+  "inventory:manage": ["MANAGER", "ADMIN"],
 } as const satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -42,6 +45,8 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "settings:manage": "সেটিংস",
   "users:view": "ইউজার দেখা",
   "users:manage": "ইউজার নিয়ন্ত্রণ",
+  "purchases:manage": "ক্রয় ও সাপ্লায়ার",
+  "inventory:manage": "স্টক সমন্বয়",
 };
 
 export function permissionsFor(role: Role): Permission[] {
