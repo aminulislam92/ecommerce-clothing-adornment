@@ -196,3 +196,10 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - নতুন `MarketingEventLog` (platform, event, eventId, status, response, orderId; unique platform+event+eventId) — একই ইভেন্ট দুবার যায় না, ৬০ দিনে মোছে
 - `Setting` key `marketing` (টোকেন এনক্রিপ্ট), `cron` (ক্রনের চাবি, নিজে তৈরি)
 
+### migration — `20261227170000_variable_products`
+- `Product.type` (SIMPLE/VARIABLE), `Product.maxPrice` (কার্ডে দামের রেঞ্জ)
+- `ProductVariant`: `label` (দেখানোর লেখা "লাল, সাইজ XL, সুতি"), `salePrice`, `costPrice`, `barcode`, `lowStockAt`, `weight` (গ্রাম), `image`, `isActive`, `position`; `size`/`color` এখন "সাইজ"/"কালার" অ্যাট্রিবিউট থেকে নিজে ভরে
+- নতুন `Attribute` (name, slug, kind TEXT/COLOR/IMAGE, position), `AttributeValue` (value, hex, image, position; unique attributeId+value), `ProductAttribute` (পণ্যে কোন অ্যাট্রিবিউট কোন ক্রমে), `VariantOption` (ভ্যারিয়েন্ট × অ্যাট্রিবিউট → মান)
+- ডাটা রূপান্তর: আগের সাইজ/কালার → `attr_size`/`attr_color`, পরিচিত রঙের নামে hex, একটাই ভ্যারিয়েন্ট ও সাইজ/কালার নেই → SIMPLE। seed-এর পরে একই নিয়ম `prisma/variant-sync.ts`
+- দামের নিয়ম (`unitPrice`): ভ্যারিয়েন্টের সেল দাম → ভ্যারিয়েন্টের দাম → পণ্যের সেল প্রাইস → পণ্যের দাম; বন্ধ ভ্যারিয়েন্ট বিক্রি হয় না, মোট স্টকে গোনা হয় না
+

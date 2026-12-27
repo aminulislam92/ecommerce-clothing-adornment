@@ -16,7 +16,8 @@ export type PickableVariant = {
 /** অর্ডারে যোগ করার মতো ভ্যারিয়েন্ট — এখনকার দাম ও স্টকসহ */
 export async function findPickableVariants(where: Prisma.ProductVariantWhereInput, take = 20) {
   const variants = await prisma.productVariant.findMany({
-    where,
+    // বন্ধ করা ভ্যারিয়েন্ট নতুন অর্ডারে যোগ হয় না
+    where: { AND: [where, { isActive: true }] },
     orderBy: [{ product: { name: "asc" } }, { sku: "asc" }],
     take,
     include: {
@@ -36,10 +37,7 @@ export async function findPickableVariants(where: Prisma.ProductVariantWhereInpu
     title: v.product.nameBn || v.product.name,
     variantInfo: variantLabel(v),
     sku: v.sku,
-    price: unitPrice(v.price === null ? null : Number(v.price), {
-      basePrice: Number(v.product.basePrice),
-      salePrice: v.product.salePrice === null ? null : Number(v.product.salePrice),
-    }),
+    price: unitPrice(v, v.product),
     stock: v.stock,
     image: v.product.images[0]?.url ?? null,
   }));

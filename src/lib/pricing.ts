@@ -21,12 +21,30 @@ export function deliveryChargeFor(zone: Zone, rates: DeliveryRates) {
   return rates.deliveryOutsideDhaka;
 }
 
-/** ভ্যারিয়েন্টের নিজের দাম → না থাকলে পণ্যের সেল প্রাইস → না থাকলে মূল দাম */
+type Money = number | string | { toString(): string } | null | undefined;
+const num = (v: Money) => (v === null || v === undefined ? null : Number(v));
+
+/**
+ * বিক্রয়মূল্য: ভ্যারিয়েন্টের সেল দাম → ভ্যারিয়েন্টের দাম → পণ্যের সেল প্রাইস → পণ্যের মূল দাম।
+ * ভ্যারিয়েন্টের নিজের দাম থাকলে পণ্যের সেল প্রাইস তাতে খাটে না।
+ */
 export function unitPrice(
-  variantPrice: number | null,
-  product: { basePrice: number; salePrice: number | null },
-) {
-  return variantPrice ?? product.salePrice ?? product.basePrice;
+  variant: { price: Money; salePrice?: Money },
+  product: { basePrice: Money; salePrice: Money },
+): number {
+  const vSale = num(variant.salePrice);
+  if (vSale !== null) return vSale;
+  const vPrice = num(variant.price);
+  if (vPrice !== null) return vPrice;
+  return num(product.salePrice) ?? num(product.basePrice) ?? 0;
+}
+
+/** কাটা দাগের আসল দাম — বিক্রয়মূল্যের চেয়ে বেশি হলে তবেই দেখানো হয় */
+export function regularPrice(
+  variant: { price: Money },
+  product: { basePrice: Money },
+): number {
+  return num(variant.price) ?? num(product.basePrice) ?? 0;
 }
 
 export type CouponLike = {

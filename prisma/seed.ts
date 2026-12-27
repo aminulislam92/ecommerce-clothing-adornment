@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { BRANDS, CATEGORIES, COLORS, GROUPS, productSvg, rng } from "./demo-catalog";
+import { syncLegacyVariants } from "./variant-sync";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -215,6 +216,8 @@ async function main() {
   await seedSettings();
   await seedCoupons();
   const n = await seedCatalog();
+  // ডেমো পণ্যের সাইজ/কালার → অ্যাট্রিবিউট
+  await syncLegacyVariants(prisma);
   console.log(
     `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234) · কুপন EID10, WELCOME100`,
   );

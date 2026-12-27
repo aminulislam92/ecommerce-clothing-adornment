@@ -23,3 +23,28 @@ export async function getCatalogOptions() {
 
   return { categories, brands: brands.map((b) => ({ id: b.id, label: b.name })) };
 }
+
+export type AttributeOption = {
+  id: string;
+  name: string;
+  slug: string;
+  kind: "TEXT" | "COLOR" | "IMAGE";
+  values: { id: string; value: string; hex: string | null; image: string | null }[];
+};
+
+/** পণ্যের ফর্মের জন্য সব অ্যাট্রিবিউট ও তাদের মান */
+export async function getAttributeOptions(): Promise<AttributeOption[]> {
+  return prisma.attribute.findMany({
+    orderBy: [{ position: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      kind: true,
+      values: {
+        orderBy: [{ position: "asc" }, { value: "asc" }],
+        select: { id: true, value: true, hex: true, image: true },
+      },
+    },
+  });
+}

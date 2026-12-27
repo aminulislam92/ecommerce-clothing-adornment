@@ -94,10 +94,7 @@ async function Edit({ params }: { params: PageProps<"/admin/orders/[id]/edit">["
         title: i.productName,
         variantInfo: i.variantInfo,
         sku: v.sku,
-        price: unitPrice(v.price === null ? null : Number(v.price), {
-          basePrice: Number(v.product.basePrice),
-          salePrice: v.product.salePrice === null ? null : Number(v.product.salePrice),
-        }),
+        price: unitPrice(v, v.product),
         // এডিটের সময় এই অর্ডারের পরিমাণ স্টকে ফেরত ধরা হয়
         stock: v.stock + i.quantity,
         image: v.product.images[0]?.url ?? null,

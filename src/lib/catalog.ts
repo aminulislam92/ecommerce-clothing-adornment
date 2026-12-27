@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { regularPrice, unitPrice } from "@/lib/pricing";
 import { DEFAULT_PAGES, type PageSlug } from "@/lib/pages";
 
 // স্টোরফ্রন্টের সব ক্যাটালগ ডাটা এখানে — "use cache" দিয়ে সার্ভারে ক্যাশ, ট্যাগ "catalog"।
@@ -34,6 +35,7 @@ export type ProductCard = {
   name: string;
   nameBn: string | null;
   price: number;
+  maxPrice?: number | null; // ভ্যারিয়েন্টে দাম আলাদা হলে — কার্ডে "৳৫০০–৳৭০০"
   compareAt: number | null;
   discount: number | null; // %
   image: string | null;
@@ -165,6 +167,7 @@ const cardSelect = {
   basePrice: true,
   salePrice: true,
   minPrice: true,
+  maxPrice: true,
   totalStock: true,
   categoryId: true,
   images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
@@ -175,13 +178,16 @@ type CardRow = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
 function toCard(p: CardRow): ProductCard {
   const price = Number(p.minPrice) || Number(p.salePrice ?? p.basePrice);
   const base = Number(p.basePrice);
-  const compareAt = base > price ? base : null;
+  const max = Number(p.maxPrice);
+  const range = max > price;
+  const compareAt = !range && base > price ? base : null;
   return {
     id: p.id,
     slug: p.slug,
     name: p.name,
     nameBn: p.nameBn,
     price,
+    maxPrice: range ? max : null,
     compareAt,
     discount: compareAt ? Math.round((1 - price / compareAt) * 100) : null,
     image: p.images[0]?.url ?? null,
@@ -387,17 +393,54 @@ export async function getProduct(slug: string) {
     where: { slug, isActive: true },
     include: {
       images: { orderBy: { position: "asc" }, select: { url: true, alt: true } },
+      attributes: {
+        orderBy: { position: "asc" },
+        select: {
+          attribute: { select: { id: true, name: true, slug: true, kind: true } },
+        },
+      },
+      // বন্ধ করা ভ্যারিয়েন্ট দোকানে দেখায় না
       variants: {
-        select: { id: true, size: true, color: true, sku: true, price: true, stock: true },
+        where: { isActive: true },
+        orderBy: [{ position: "asc" }, { sku: "asc" }],
+        select: {
+          id: true,
+          size: true,
+          color: true,
+          label: true,
+          sku: true,
+          price: true,
+          salePrice: true,
+          stock: true,
+          image: true,
+          options: {
+            select: {
+              attributeId: true,
+              value: { select: { id: true, value: true, hex: true, image: true, position: true } },
+            },
+          },
+        },
       },
       brand: { select: { name: true, slug: true } },
       category: { select: { slug: true } },
     },
   });
   if (!p) return null;
-  const effective = Number(p.salePrice ?? p.basePrice);
   const base = Number(p.basePrice);
   const category = await getCategoryBySlug(p.category.slug);
+  // শুধু চালু ভ্যারিয়েন্টে থাকা মানগুলো, মানের ক্রমে
+  const attributes = p.attributes.map(({ attribute: a }) => {
+    const seen = new Map<
+      string,
+      { id: string; value: string; hex: string | null; image: string | null; position: number }
+    >();
+    for (const v of p.variants)
+      for (const o of v.options) if (o.attributeId === a.id) seen.set(o.value.id, o.value);
+    const values = [...seen.values()]
+      .sort((x, y) => x.position - y.position || x.value.localeCompare(y.value))
+      .map(({ position: _p, ...v }) => v);
+    return { ...a, values };
+  });
   return {
     id: p.id,
     slug: p.slug,
@@ -410,16 +453,21 @@ export async function getProduct(slug: string) {
     brand: p.brand,
     categoryPath: category?.path ?? [],
     categoryId: p.categoryId,
+    attributes: attributes.filter((a) => a.values.length > 0),
     variants: p.variants.map((v) => {
-      const price = v.price !== null ? Number(v.price) : effective;
+      const price = unitPrice(v, p);
+      const regular = regularPrice(v, p);
       return {
         id: v.id,
         size: v.size,
         color: v.color,
+        label: v.label,
+        options: Object.fromEntries(v.options.map((o) => [o.attributeId, o.value.id])),
         sku: v.sku,
         price,
-        compareAt: base > price ? base : null,
+        compareAt: regular > price ? regular : null,
         stock: v.stock,
+        image: v.image,
       };
     }),
   };

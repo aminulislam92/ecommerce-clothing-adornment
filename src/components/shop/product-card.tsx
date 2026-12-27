@@ -37,7 +37,12 @@ export function ProductCard({ product, className }: { product: Card; className?:
       </div>
       <div className="px-0.5 pt-2.5">
         <h3 className="text-foreground/90 line-clamp-2 text-sm leading-snug">{title}</h3>
-        <Price price={product.price} compareAt={product.compareAt} className="mt-1" />
+        <Price
+          price={product.price}
+          maxPrice={product.maxPrice}
+          compareAt={product.compareAt}
+          className="mt-1"
+        />
       </div>
     </Link>
   );

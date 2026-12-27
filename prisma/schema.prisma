@@ -189,20 +189,23 @@ model Brand {
 }
 
 model Product {
-  id          String   @id @default(cuid())
+  id          String      @id @default(cuid())
   name        String
   nameBn      String?
-  slug        String   @unique
+  slug        String      @unique
   description String?
   // পণ্যের বৈশিষ্ট্য: [{ "label": "কাপড়", "value": "সুতি" }, …] — কাপড়, ঝুল, ম্যাটেরিয়াল, মেয়াদ ইত্যাদি
-  specs       Json     @default("[]")
-  basePrice   Decimal  @db.Decimal(10, 2)
-  salePrice   Decimal? @db.Decimal(10, 2)
-  isActive    Boolean  @default(true)
-  isFeatured  Boolean  @default(false)
+  specs       Json        @default("[]")
+  basePrice   Decimal     @db.Decimal(10, 2)
+  salePrice   Decimal?    @db.Decimal(10, 2)
+  isActive    Boolean     @default(true)
+  isFeatured  Boolean     @default(false)
+  // সিম্পল = একটাই দাম/স্টক (ভেতরে একটা ডিফল্ট ভ্যারিয়েন্ট); ভ্যারিয়েবল = অ্যাট্রিবিউটের কম্বিনেশন
+  type        ProductType @default(VARIABLE)
 
   // ডিনরমালাইজড — saveProduct() হিসাব করে রাখে, স্টোরফ্রন্টে দাম দিয়ে ফিল্টার/সর্ট ও স্টকের জন্য
   minPrice   Decimal @default(0) @db.Decimal(10, 2) // সর্বনিম্ন বিক্রয়মূল্য (ভ্যারিয়েন্ট/সেল প্রাইস বিবেচনায়)
+  maxPrice   Decimal @default(0) @db.Decimal(10, 2) // সর্বোচ্চ — কার্ডে দামের রেঞ্জ
   totalStock Int     @default(0)
 
   categoryId String
@@ -210,10 +213,11 @@ model Product {
   brandId    String?
   brand      Brand?   @relation(fields: [brandId], references: [id])
 
-  variants ProductVariant[]
-  images   ProductImage[]
-  reviews  Review[]
-  wishlist WishlistItem[]
+  variants   ProductVariant[]
+  images     ProductImage[]
+  reviews    Review[]
+  wishlist   WishlistItem[]
+  attributes ProductAttribute[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -224,17 +228,92 @@ model Product {
 }
 
 model ProductVariant {
-  id        String   @id @default(cuid())
-  productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  size      String?
-  color     String?
-  sku       String   @unique
-  price     Decimal? @db.Decimal(10, 2) // null হলে product-এর দাম
-  stock     Int      @default(0)
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // size/color — "সাইজ" ও "কালার" অ্যাট্রিবিউট থেকে নিজে ভরে (পুরনো ফিল্টার/রিপোর্টের জন্য)
+  size       String?
+  color      String?
+  // সব অপশন মিলিয়ে দেখানোর লেখা — যেমন "লাল, সাইজ XL, সুতি"
+  label      String?
+  sku        String   @unique
+  price      Decimal? @db.Decimal(10, 2) // null হলে product-এর দাম
+  salePrice  Decimal? @db.Decimal(10, 2) // এই ভ্যারিয়েন্টের নিজস্ব সেল দাম
+  costPrice  Decimal? @db.Decimal(10, 2) // কেনা দাম (লাভ-ক্ষতির জন্য)
+  barcode    String?
+  stock      Int      @default(0)
+  lowStockAt Int? // এর নিচে নামলে "কম স্টক" — খালি হলে দোকানের সাধারণ সীমা
+  weight     Int? // গ্রাম — কুরিয়ারের জন্য
+  image      String? // এই ভ্যারিয়েন্ট বাছাই করলে যে ছবি দেখাবে
+  isActive   Boolean  @default(true)
+  position   Int      @default(0)
 
   cartItems  CartItem[]
   orderItems OrderItem[]
+  options    VariantOption[]
+
+  @@index([productId, position])
+}
+
+enum ProductType {
+  SIMPLE
+  VARIABLE
+}
+
+enum AttributeKind {
+  TEXT // বোতাম
+  COLOR // রঙের গোল সোয়াচ
+  IMAGE // ছোট ছবি
+}
+
+// সব পণ্যে ব্যবহারযোগ্য অ্যাট্রিবিউট — সাইজ, কালার, কাপড়, ওজন…
+model Attribute {
+  id        String             @id @default(cuid())
+  name      String
+  slug      String             @unique
+  kind      AttributeKind      @default(TEXT)
+  position  Int                @default(0)
+  values    AttributeValue[]
+  products  ProductAttribute[]
+  createdAt DateTime           @default(now())
+}
+
+model AttributeValue {
+  id          String          @id @default(cuid())
+  attributeId String
+  attribute   Attribute       @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  value       String
+  hex         String? // COLOR হলে
+  image       String? // IMAGE হলে
+  position    Int             @default(0)
+  options     VariantOption[]
+
+  @@unique([attributeId, value])
+  @@index([attributeId, position])
+}
+
+// কোন পণ্যে কোন অ্যাট্রিবিউট, কোন ক্রমে
+model ProductAttribute {
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributeId String
+  attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Restrict)
+  position    Int       @default(0)
+
+  @@id([productId, attributeId])
+  @@index([attributeId])
+}
+
+// ভ্যারিয়েন্টের প্রতিটি অ্যাট্রিবিউটে একটা মান
+model VariantOption {
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attributeId String
+  valueId     String
+  value       AttributeValue @relation(fields: [valueId], references: [id], onDelete: Restrict)
+
+  @@id([variantId, attributeId])
+  @@index([valueId])
 }
 
 model ProductImage {

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AlertTriangle, ArrowRight, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isLowStock } from "@/lib/stock";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { formatBDT } from "@/lib/format";
@@ -112,18 +113,21 @@ async function Dashboard() {
         where: { ...counted, createdAt: { gte: week } },
         select: { createdAt: true, total: true },
       }),
-      prisma.productVariant.findMany({
-        where: { stock: { lte: 3 }, product: { isActive: true } },
-        orderBy: [{ stock: "asc" }, { sku: "asc" }],
-        take: 8,
-        select: {
-          sku: true,
-          stock: true,
-          color: true,
-          size: true,
-          product: { select: { id: true, name: true, nameBn: true } },
-        },
-      }),
+      prisma.productVariant
+        .findMany({
+          // প্রতিটি ভ্যারিয়েন্টের নিজের সীমা থাকতে পারে — তাই কিছু বেশি এনে বাছাই
+          where: { stock: { lte: 1000 }, isActive: true, product: { isActive: true } },
+          orderBy: [{ stock: "asc" }, { sku: "asc" }],
+          take: 200,
+          select: {
+            sku: true,
+            stock: true,
+            lowStockAt: true,
+            label: true,
+            product: { select: { id: true, name: true, nameBn: true } },
+          },
+        })
+        .then((rows) => rows.filter(isLowStock).slice(0, 8)),
       prisma.orderItem.groupBy({
         by: ["productName"],
         where: { order: { ...counted, createdAt: { gte: last30 } } },
@@ -348,10 +352,7 @@ async function Dashboard() {
                   >
                     <span className="flex-1 truncate">
                       {v.product.nameBn || v.product.name}
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {[v.color, v.size].filter(Boolean).join(", ") || v.sku}
-                      </span>
+                      <span className="text-muted-foreground"> · {v.label || v.sku}</span>
                     </span>
                     <span
                       className={cn(

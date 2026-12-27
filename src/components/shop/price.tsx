@@ -3,11 +3,13 @@ import { cn } from "@/lib/utils";
 
 export function Price({
   price,
+  maxPrice,
   compareAt,
   size = "md",
   className,
 }: {
   price: number;
+  maxPrice?: number | null;
   compareAt?: number | null;
   size?: "md" | "lg";
   className?: string;
@@ -21,8 +23,9 @@ export function Price({
         )}
       >
         {formatBDT(price)}
+        {maxPrice && maxPrice > price ? `–${formatBDT(maxPrice).replace(/^৳\s?/, "")}` : null}
       </span>
-      {compareAt ? (
+      {compareAt && !(maxPrice && maxPrice > price) ? (
         <s className={cn("text-muted-foreground", size === "lg" ? "text-base" : "text-sm")}>
           {formatBDT(compareAt)}
         </s>

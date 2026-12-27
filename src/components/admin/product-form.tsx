@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
-import { ArrowLeft, ArrowRight, Plus, Trash2, Wand2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { saveProduct } from "@/actions/admin/products";
 import type { ProductInput } from "@/validations/catalog";
@@ -15,6 +15,15 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/admin/native-select";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import {
+  SimpleStock,
+  VariableEditor,
+  emptyVariant,
+  newSkuCode,
+  skuPrefix,
+} from "@/components/admin/product-variants";
+import type { AttributeOption } from "@/lib/catalog-options";
+import { cn } from "@/lib/utils";
 
 type Option = { id: string; label: string };
 
@@ -31,17 +40,23 @@ export type ProductFormValues = {
   isActive: boolean;
   isFeatured: boolean;
   images: { url: string; alt: string }[];
+  type: "SIMPLE" | "VARIABLE";
+  attributes: { attributeId: string; valueIds: string[] }[];
   variants: {
     id?: string;
-    size: string;
-    color: string;
+    options: Record<string, string>;
     sku: string;
     price: string;
+    salePrice: string;
+    costPrice: string;
+    barcode: string;
     stock: string;
+    lowStockAt: string;
+    weight: string;
+    image: string;
+    isActive: boolean;
   }[];
 };
-
-const emptyVariant = { size: "", color: "", sku: "", price: "", stock: "0" };
 
 // মেয়েদের পোশাক, শাড়ি, কসমেটিক্স ও গহনার দোকানে সবচেয়ে বেশি লাগে
 const SPEC_SUGGESTIONS = [
@@ -67,21 +82,8 @@ const SPEC_SUGGESTIONS = [
   "যত্ন",
 ];
 
-function skuPrefix(text: string) {
-  return (text
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "")
-    .slice(0, 8) || "SKU") as string;
-}
 function FieldError({ message }: { message?: string }) {
   return message ? <p className="text-destructive text-sm">{message}</p> : null;
-}
-
-function skuPart(text: string) {
-  return text
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "")
-    .slice(0, 6);
 }
 
 export function ProductForm({
@@ -89,16 +91,16 @@ export function ProductForm({
   initial,
   categories,
   brands,
+  attributes,
 }: {
   productId?: string;
   initial?: ProductFormValues;
   categories: Option[];
   brands: Option[];
+  attributes: AttributeOption[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [sizes, setSizes] = useState("");
-  const [colors, setColors] = useState("");
 
   const form = useForm<ProductFormValues>({
     defaultValues: initial ?? {
@@ -114,52 +116,35 @@ export function ProductForm({
       isActive: true,
       isFeatured: false,
       images: [],
-      variants: [{ ...emptyVariant }],
+      type: "SIMPLE",
+      attributes: [],
+      variants: [emptyVariant()],
     },
   });
-  const { register, handleSubmit, getValues, setValue, setError, formState } = form;
-  const [isActive, isFeatured] = useWatch({
+  const { register, handleSubmit, setValue, setError, clearErrors, formState } = form;
+  const [isActive, isFeatured, type, variantCount] = useWatch({
     control: form.control,
-    name: ["isActive", "isFeatured"],
+    name: ["isActive", "isFeatured", "type", "variants"],
   });
   const errors = formState.errors;
-  const variants = useFieldArray({ control: form.control, name: "variants" });
   const images = useFieldArray({ control: form.control, name: "images" });
   const specs = useFieldArray({ control: form.control, name: "specs" });
 
-  // সাইজ × কালার থেকে ভ্যারিয়েন্ট তৈরি (আগে থেকে থাকা কম্বিনেশন বাদ)
-  function generateVariants() {
-    const s = sizes
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    const c = colors
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    if (!s.length && !c.length) return toast.error("সাইজ বা কালার লিখুন, কমা দিয়ে আলাদা করে");
-    const prefix = skuPrefix(getValues("slug") || getValues("name"));
-    const existing = getValues("variants").filter((v) => v.sku || v.size || v.color);
-    const have = new Set(existing.map((v) => `${v.size}|${v.color}`.toLowerCase()));
-    const combos = (s.length ? s : [""]).flatMap((size) =>
-      (c.length ? c : [""]).map((color) => ({ size, color })),
-    );
-    const fresh = combos
-      .filter((x) => !have.has(`${x.size}|${x.color}`.toLowerCase()))
-      .map((x) => ({
-        ...emptyVariant,
-        ...x,
-        sku: [prefix, skuPart(x.color), skuPart(x.size)].filter(Boolean).join("-"),
-      }));
-    variants.replace([...existing, ...fresh]);
-    toast.success(`${fresh.length}টি ভ্যারিয়েন্ট যোগ হয়েছে`);
-  }
-
   function onSubmit(values: ProductFormValues) {
+    const simple = values.type === "SIMPLE";
+    const variants = simple ? values.variants.slice(0, 1) : values.variants;
+    // সিম্পল পণ্যে SKU না দিলে নাম থেকে
+    if (simple && !variants[0]!.sku.trim()) {
+      const sku = skuPrefix(values.slug || values.name, newSkuCode());
+      setValue("variants.0.sku", sku);
+      variants[0] = { ...variants[0]!, sku };
+    }
     const input: ProductInput = {
       ...values,
-      images: values.images,
-      variants: values.variants.map((v) => ({ ...v, price: v.price, stock: v.stock })),
+      attributes: simple ? [] : values.attributes,
+      variants: variants.map((v) =>
+        simple ? { ...v, options: {}, price: "", salePrice: "", image: "", isActive: true } : v,
+      ),
     };
     startTransition(async () => {
       const res = await saveProduct(productId ?? null, input);
@@ -183,7 +168,14 @@ export function ProductForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <form
+      onSubmit={(e) => {
+        // সার্ভারের আগের এরর না মুছলে react-hook-form পরের সাবমিট আটকে দেয়
+        clearErrors();
+        void handleSubmit(onSubmit)(e);
+      }}
+      className="grid gap-6 lg:grid-cols-[1fr_320px]"
+    >
       <div className="grid gap-6">
         <Card>
           <CardHeader>
@@ -330,124 +322,53 @@ export function ProductForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>ভ্যারিয়েন্ট ও স্টক</CardTitle>
-            <CardDescription>
-              সাইজ/কালার না থাকলে একটি সারিতে শুধু SKU ও স্টক দিন। দাম খালি রাখলে পণ্যের দাম প্রযোজ্য।
-            </CardDescription>
+            <CardTitle>পণ্যের ধরন</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4">
-            <div className="bg-muted/50 grid gap-2 rounded-lg p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <div className="grid gap-1">
-                <Label htmlFor="gen-sizes" className="text-xs">
-                  সাইজ (কমা দিয়ে)
-                </Label>
-                <Input
-                  id="gen-sizes"
-                  placeholder="S, M, L, XL"
-                  value={sizes}
-                  onChange={(e) => setSizes(e.target.value)}
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                ["SIMPLE", "সিম্পল", "একটাই দাম আর স্টক — যেমন একটা নির্দিষ্ট গহনা বা কসমেটিক্স"],
+                ["VARIABLE", "ভ্যারিয়েবল", "সাইজ, রঙ বা অন্য কিছুতে আলাদা — প্রতিটির নিজের স্টক ও দাম"],
+              ] as const
+            ).map(([k, title, desc]) => (
+              <label
+                key={k}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-lg border p-3 text-sm",
+                  type === k && "border-primary bg-primary/5",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="product-type"
+                  value={k}
+                  checked={type === k}
+                  onChange={() => setValue("type", k, { shouldDirty: true })}
+                  className="mt-0.5"
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="gen-colors" className="text-xs">
-                  কালার (কমা দিয়ে)
-                </Label>
-                <Input
-                  id="gen-colors"
-                  placeholder="White, Black"
-                  value={colors}
-                  onChange={(e) => setColors(e.target.value)}
-                />
-              </div>
-              <Button type="button" variant="secondary" onClick={generateVariants}>
-                <Wand2 /> তৈরি করুন
-              </Button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
-                <thead>
-                  <tr className="text-muted-foreground text-left">
-                    <th className="p-1 font-normal">সাইজ</th>
-                    <th className="p-1 font-normal">কালার</th>
-                    <th className="p-1 font-normal">SKU *</th>
-                    <th className="p-1 font-normal">আলাদা দাম (৳)</th>
-                    <th className="p-1 font-normal">স্টক *</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {variants.fields.map((v, i) => (
-                    <tr key={v.id} className="align-top">
-                      <td className="p-1">
-                        <Input
-                          aria-label="সাইজ"
-                          aria-invalid={!!err(`variants.${i}.size`)}
-                          {...register(`variants.${i}.size`)}
-                        />
-                        <FieldError message={err(`variants.${i}.size`)} />
-                      </td>
-                      <td className="p-1">
-                        <Input aria-label="কালার" {...register(`variants.${i}.color`)} />
-                      </td>
-                      <td className="p-1">
-                        <Input
-                          aria-label="SKU"
-                          className="min-w-44 font-mono uppercase"
-                          aria-invalid={!!err(`variants.${i}.sku`)}
-                          {...register(`variants.${i}.sku`)}
-                        />
-                        <FieldError message={err(`variants.${i}.sku`)} />
-                      </td>
-                      <td className="p-1">
-                        <Input
-                          aria-label="আলাদা দাম"
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          {...register(`variants.${i}.price`)}
-                        />
-                        <FieldError message={err(`variants.${i}.price`)} />
-                      </td>
-                      <td className="p-1">
-                        <Input
-                          aria-label="স্টক"
-                          type="number"
-                          min={0}
-                          step={1}
-                          aria-invalid={!!err(`variants.${i}.stock`)}
-                          {...register(`variants.${i}.stock`)}
-                        />
-                        <FieldError message={err(`variants.${i}.stock`)} />
-                      </td>
-                      <td className="p-1">
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label="ভ্যারিয়েন্ট সরান"
-                          disabled={variants.fields.length === 1}
-                          onClick={() => variants.remove(i)}
-                        >
-                          <Trash2 className="text-destructive" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <FieldError message={err("variants")} />
-            <Button
-              type="button"
-              variant="outline"
-              className="w-fit"
-              onClick={() => variants.append({ ...emptyVariant })}
-            >
-              <Plus /> সারি যোগ করুন
-            </Button>
+                <span>
+                  <span className="font-medium">{title}</span>
+                  <span className="text-muted-foreground block">{desc}</span>
+                </span>
+              </label>
+            ))}
+            {type === "SIMPLE" && (variantCount?.length ?? 0) > 1 ? (
+              <p
+                className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950 sm:col-span-2"
+                role="alert"
+              >
+                সেভ করলে প্রথম ভ্যারিয়েন্ট ছাড়া বাকি{" "}
+                {(variantCount.length - 1).toLocaleString("bn-BD")}টি মুছে যাবে।
+              </p>
+            ) : null}
           </CardContent>
         </Card>
+
+        {type === "SIMPLE" ? (
+          <SimpleStock form={form} err={err} />
+        ) : (
+          <VariableEditor form={form} err={err} attributes={attributes} />
+        )}
       </div>
 
       <div className="grid content-start gap-6">

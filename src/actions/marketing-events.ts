@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { unitPrice } from "@/lib/pricing";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCartLines } from "@/lib/cart";
 import { readAttribution } from "@/lib/attribution";
@@ -63,11 +64,12 @@ export async function trackServerEvent(input: unknown) {
       select: {
         id: true,
         price: true,
+        salePrice: true,
         product: { select: { name: true, nameBn: true, salePrice: true, basePrice: true } },
       },
     });
     if (!v) return;
-    const price = Number(v.price ?? v.product.salePrice ?? v.product.basePrice);
+    const price = unitPrice(v, v.product);
     const qty = d.quantity ?? 1;
     value = price * qty;
     contents = [{ id: v.id, quantity: qty, price, name: v.product.nameBn || v.product.name }];

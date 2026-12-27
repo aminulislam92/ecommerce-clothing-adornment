@@ -120,11 +120,18 @@
 | `profile.ts` | `updateProfile`, `changePassword`, `requestPhoneChange`, `confirmPhoneChange` | লগইন | ✅ |
 | `account.ts` | `saveAddress`, `deleteAddress`, `setDefaultAddress`, `toggleWishlist` | লগইন | ✅ |
 | `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
+| `admin/attributes.ts` | `saveAttribute`, `deleteAttribute`, `addAttributeValue`, `updateAttributeValue`, `deleteAttributeValue`, `reorderAttributeValues` | `products:edit` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
 | `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
 
 প্রতিটি অ্যাডমিন অ্যাকশনের প্রথম লাইন: `await requirePermission("...")`।
+
+## পণ্যের অ্যাট্রিবিউট
+
+| রুট | কাজ |
+|---|---|
+| `/admin/attributes` | অ্যাট্রিবিউট (সাইজ, কালার, কাপড়…) ও তাদের মান — রঙ/ছবির সোয়াচ, ক্রম; ব্যবহৃত মান মোছা যায় না, নাম বদলালে ভ্যারিয়েন্টের লেখা নিজে হালনাগাদ |
 
 ## মার্কেটিং রুট
 
