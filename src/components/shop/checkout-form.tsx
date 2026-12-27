@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { SavedAddress } from "@/lib/addresses";
 
 type Line = {
   id: string;
@@ -42,15 +43,33 @@ export function CheckoutForm({
   rates,
   defaults,
   onlinePayment,
+  addresses = [],
+  loggedIn = false,
 }: {
   lines: Line[];
   rates: DeliveryRates;
   defaults: { name: string; phone: string };
   onlinePayment: boolean;
+  addresses?: SavedAddress[];
+  loggedIn?: boolean;
 }) {
+  // সেভ করা ঠিকানা — ডিফল্টটা আগে থেকে বাছাই করা; "" = নতুন ঠিকানা
+  const [addrId, setAddrId] = useState(addresses[0]?.id ?? "");
+  const picked = addresses.find((a) => a.id === addrId) ?? null;
+  const [saveAddr, setSaveAddr] = useState(true);
   const [payment, setPayment] = useState<"COD" | "SSLCOMMERZ">("COD");
-  const [district, setDistrict] = useState("");
-  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">("");
+  const [district, setDistrict] = useState(addresses[0]?.district ?? "");
+  const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">(
+    addresses[0]?.dhakaArea ?? "",
+  );
+
+  function pickAddress(id: string) {
+    const a = addresses.find((x) => x.id === id);
+    setAddrId(id);
+    setDistrict(a?.district ?? "");
+    setDhakaArea(a?.dhakaArea ?? "");
+    setErrors({});
+  }
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -92,6 +111,7 @@ export function CheckoutForm({
       note: String(fd.get("note") ?? ""),
       couponCode: coupon?.code ?? "",
       paymentMethod: onlinePayment ? payment : ("COD" as const),
+      saveAddress: loggedIn && !picked && saveAddr,
     };
     const check = checkoutSchema.safeParse(input);
     if (!check.success) {
@@ -153,133 +173,190 @@ export function CheckoutForm({
       <div className="grid gap-5">
         <section className="bg-background grid gap-4 rounded-2xl border p-4">
           <h2 className="font-display text-lg font-bold">ডেলিভারির ঠিকানা</h2>
-          <div className="grid gap-2">
-            <Label htmlFor="name">আপনার নাম</Label>
-            <Input
-              id="name"
-              name="name"
-              autoComplete="name"
-              defaultValue={defaults.name}
-              className={cn("h-11", inputCls("name"))}
-              aria-invalid={!!errors.name}
-              aria-describedby={described("name")}
-            />
-            <FieldError id="name-error" errors={errors.name} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="phone">মোবাইল নম্বর</Label>
-            <Input
-              id="phone"
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="01XXXXXXXXX"
-              defaultValue={defaults.phone}
-              className={cn("h-11", inputCls("phone"))}
-              aria-invalid={!!errors.phone}
-              aria-describedby={described("phone") ?? "phone-hint"}
-            />
-            <p id="phone-hint" className="text-muted-foreground text-xs">
-              এই নম্বরে ফোন করে অর্ডার কনফার্ম করা হবে। অর্ডার শেষ করতে সমস্যা হলে সাহায্যের জন্যও ফোন করা
-              হতে পারে।
-            </p>
-            <FieldError id="phone-error" errors={errors.phone} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="district">জেলা</Label>
-            <select
-              id="district"
-              name="district"
-              value={district}
-              onChange={(e) => {
-                setDistrict(e.target.value);
-                setDhakaArea("");
-              }}
-              aria-invalid={!!errors.district}
-              aria-describedby={described("district")}
-              className={cn(
-                "border-input h-11 rounded-lg border bg-transparent px-3 text-base md:text-sm",
-                inputCls("district"),
-              )}
-            >
-              <option value="">জেলা বাছাই করুন</option>
-              {GROUPS.map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.districts.map((d) => (
-                    <option key={d.name} value={d.name}>
-                      {d.nameBn}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <FieldError id="district-error" errors={errors.district} />
-          </div>
-
-          {district === "Dhaka" ? (
+          {addresses.length ? (
             <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-medium">ঢাকার কোন দিকে?</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(
-                  [
-                    ["city", "ঢাকা সিটির ভেতরে", rates.deliveryInsideDhaka],
-                    ["outskirts", "আশেপাশে (সাভার, কেরানীগঞ্জ, আশুলিয়া...)", rates.deliverySubDhaka],
-                  ] as const
-                ).map(([value, label, fee]) => (
-                  <label
-                    key={value}
-                    className={cn(
-                      "flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm",
-                      dhakaArea === value && "border-brand bg-brand/5",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="dhakaArea"
-                      value={value}
-                      checked={dhakaArea === value}
-                      onChange={() => setDhakaArea(value)}
-                      className="accent-brand mt-0.5"
-                    />
-                    <span>
-                      {label}
-                      <span className="text-muted-foreground block text-xs">
-                        ডেলিভারি {formatBDT(fee)}
+              <legend className="sr-only">সেভ করা ঠিকানা</legend>
+              {[...addresses, null].map((a) => (
+                <label
+                  key={a?.id ?? "new"}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm",
+                    addrId === (a?.id ?? "") && "border-brand bg-brand/5",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="savedAddress"
+                    checked={addrId === (a?.id ?? "")}
+                    onChange={() => pickAddress(a?.id ?? "")}
+                    className="accent-brand mt-0.5"
+                  />
+                  {a ? (
+                    <span className="min-w-0">
+                      <span className="font-medium">
+                        {a.name} · {a.phone}
+                      </span>
+                      <span className="text-muted-foreground block truncate">
+                        {a.address}, {a.area}, {a.districtBn}
                       </span>
                     </span>
-                  </label>
-                ))}
-              </div>
-              <FieldError id="dhakaArea-error" errors={errors.dhakaArea} />
+                  ) : (
+                    <span className="font-medium">নতুন ঠিকানায় পাঠান</span>
+                  )}
+                </label>
+              ))}
             </fieldset>
           ) : null}
+          {/* ঠিকানা বদলালে ঘরগুলো নতুন করে ভরে (key) */}
+          <div
+            key={addrId || "new"}
+            className={cn("grid gap-4", picked && !Object.values(errors).some(Boolean) && "hidden")}
+          >
+            <div className="grid gap-2">
+              <Label htmlFor="name">আপনার নাম</Label>
+              <Input
+                id="name"
+                name="name"
+                autoComplete="name"
+                defaultValue={picked?.name ?? defaults.name}
+                className={cn("h-11", inputCls("name"))}
+                aria-invalid={!!errors.name}
+                aria-describedby={described("name")}
+              />
+              <FieldError id="name-error" errors={errors.name} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="phone">মোবাইল নম্বর</Label>
+              <Input
+                id="phone"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="01XXXXXXXXX"
+                defaultValue={picked?.phone ?? defaults.phone}
+                className={cn("h-11", inputCls("phone"))}
+                aria-invalid={!!errors.phone}
+                aria-describedby={described("phone") ?? "phone-hint"}
+              />
+              <p id="phone-hint" className="text-muted-foreground text-xs">
+                এই নম্বরে ফোন করে অর্ডার কনফার্ম করা হবে। অর্ডার শেষ করতে সমস্যা হলে সাহায্যের জন্যও ফোন
+                করা হতে পারে।
+              </p>
+              <FieldError id="phone-error" errors={errors.phone} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="district">জেলা</Label>
+              <select
+                id="district"
+                name="district"
+                value={district}
+                onChange={(e) => {
+                  setDistrict(e.target.value);
+                  setDhakaArea("");
+                }}
+                aria-invalid={!!errors.district}
+                aria-describedby={described("district")}
+                className={cn(
+                  "border-input h-11 rounded-lg border bg-transparent px-3 text-base md:text-sm",
+                  inputCls("district"),
+                )}
+              >
+                <option value="">জেলা বাছাই করুন</option>
+                {GROUPS.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.districts.map((d) => (
+                      <option key={d.name} value={d.name}>
+                        {d.nameBn}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <FieldError id="district-error" errors={errors.district} />
+            </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="area">থানা / উপজেলা / এলাকা</Label>
-            <Input
-              id="area"
-              name="area"
-              placeholder="যেমন: মিরপুর ১০, সদর"
-              className={cn("h-11", inputCls("area"))}
-              aria-invalid={!!errors.area}
-              aria-describedby={described("area")}
-            />
-            <FieldError id="area-error" errors={errors.area} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="address">পূর্ণ ঠিকানা</Label>
-            <Textarea
-              id="address"
-              name="address"
-              rows={2}
-              autoComplete="street-address"
-              placeholder="বাসা/হোল্ডিং, রোড, গ্রাম/মহল্লা"
-              className={inputCls("address")}
-              aria-invalid={!!errors.address}
-              aria-describedby={described("address")}
-            />
-            <FieldError id="address-error" errors={errors.address} />
+            {district === "Dhaka" ? (
+              <fieldset className="grid gap-2">
+                <legend className="mb-2 text-sm font-medium">ঢাকার কোন দিকে?</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ["city", "ঢাকা সিটির ভেতরে", rates.deliveryInsideDhaka],
+                      [
+                        "outskirts",
+                        "আশেপাশে (সাভার, কেরানীগঞ্জ, আশুলিয়া...)",
+                        rates.deliverySubDhaka,
+                      ],
+                    ] as const
+                  ).map(([value, label, fee]) => (
+                    <label
+                      key={value}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm",
+                        dhakaArea === value && "border-brand bg-brand/5",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="dhakaArea"
+                        value={value}
+                        checked={dhakaArea === value}
+                        onChange={() => setDhakaArea(value)}
+                        className="accent-brand mt-0.5"
+                      />
+                      <span>
+                        {label}
+                        <span className="text-muted-foreground block text-xs">
+                          ডেলিভারি {formatBDT(fee)}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <FieldError id="dhakaArea-error" errors={errors.dhakaArea} />
+              </fieldset>
+            ) : null}
+
+            <div className="grid gap-2">
+              <Label htmlFor="area">থানা / উপজেলা / এলাকা</Label>
+              <Input
+                id="area"
+                name="area"
+                placeholder="যেমন: মিরপুর ১০, সদর"
+                defaultValue={picked?.area}
+                className={cn("h-11", inputCls("area"))}
+                aria-invalid={!!errors.area}
+                aria-describedby={described("area")}
+              />
+              <FieldError id="area-error" errors={errors.area} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="address">পূর্ণ ঠিকানা</Label>
+              <Textarea
+                id="address"
+                name="address"
+                rows={2}
+                autoComplete="street-address"
+                placeholder="বাসা/হোল্ডিং, রোড, গ্রাম/মহল্লা"
+                defaultValue={picked?.address}
+                className={inputCls("address")}
+                aria-invalid={!!errors.address}
+                aria-describedby={described("address")}
+              />
+              <FieldError id="address-error" errors={errors.address} />
+            </div>
+            {loggedIn && !picked ? (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={saveAddr}
+                  onChange={(e) => setSaveAddr(e.target.checked)}
+                  className="accent-brand size-4"
+                />
+                পরের বারের জন্য এই ঠিকানা সেভ করুন
+              </label>
+            ) : null}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="note">বিশেষ নির্দেশনা (ঐচ্ছিক)</Label>

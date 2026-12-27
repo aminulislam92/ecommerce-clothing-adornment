@@ -149,9 +149,12 @@ model Address {
   district    String
   upazila     String
   fullAddress String
+  dhakaArea   String? // ঢাকা জেলায়: city | outskirts — ডেলিভারি চার্জ ঠিক করতে
   isDefault   Boolean @default(false)
 
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 // ───────────────────────── Catalog ─────────────────────────

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Heart, MapPin } from "lucide-react";
 import { requireUser } from "@/lib/dal";
 import { isStaff } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -43,6 +44,20 @@ async function AccountDetails() {
           <dt className="text-muted-foreground">ইমেইল</dt>
           <dd>{user.email ?? "—"}</dd>
         </dl>
+        <nav className="grid grid-cols-2 gap-2" aria-label="অ্যাকাউন্ট">
+          <Link
+            href="/account/wishlist"
+            className="hover:border-foreground/30 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium"
+          >
+            <Heart className="text-brand size-4" /> পছন্দের তালিকা
+          </Link>
+          <Link
+            href="/account/addresses"
+            className="hover:border-foreground/30 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium"
+          >
+            <MapPin className="text-brand size-4" /> আমার ঠিকানা
+          </Link>
+        </nav>
         <div className="flex gap-2">
           {isStaff(user.role) ? (
             <Button size="sm" nativeButton={false} render={<Link href="/admin" />}>

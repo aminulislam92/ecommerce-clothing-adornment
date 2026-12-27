@@ -24,6 +24,8 @@ export const checkoutSchema = z
     note: z.string().trim().max(500).optional().or(z.literal("")),
     couponCode: z.string().trim().max(40).optional().or(z.literal("")),
     paymentMethod: z.enum(["COD", "SSLCOMMERZ"]),
+    // লগইন করা কাস্টমার নতুন ঠিকানা দিলে ঠিকানা বইয়ে রাখা
+    saveAddress: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.district === "Dhaka" && !v.dhakaArea)
