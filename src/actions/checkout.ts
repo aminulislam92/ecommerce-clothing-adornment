@@ -15,7 +15,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { computeTotals, deliveryChargeFor, evaluateCoupon } from "@/lib/pricing";
 import { notifyOwnerNewOrder } from "@/lib/notify";
 import { isPhoneBlocked } from "@/lib/customers";
-import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
+import { linkOrderStock, StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { checkoutSchema, normalizePhone, type CheckoutInput } from "@/validations/checkout";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
@@ -112,9 +112,10 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   let orderId = "";
   try {
     ({ orderNumber, orderId } = await prisma.$transaction(async (tx) => {
-      await takeStock(
+      const moved = await takeStock(
         tx,
         lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, title: l.title })),
+        { reason: "SALE", userId: user?.id ?? null },
       );
       if (couponId) {
         const used = await tx.coupon.updateMany({
@@ -183,6 +184,7 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
         },
         data: { status: "CONVERTED", convertedOrderId: created.id },
       });
+      await linkOrderStock(tx, moved, created.id);
       return { orderNumber: number, orderId: created.id };
     }));
   } catch (e) {

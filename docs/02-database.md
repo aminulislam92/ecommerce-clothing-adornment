@@ -203,3 +203,9 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - ডাটা রূপান্তর: আগের সাইজ/কালার → `attr_size`/`attr_color`, পরিচিত রঙের নামে hex, একটাই ভ্যারিয়েন্ট ও সাইজ/কালার নেই → SIMPLE। seed-এর পরে একই নিয়ম `prisma/variant-sync.ts`
 - দামের নিয়ম (`unitPrice`): ভ্যারিয়েন্টের সেল দাম → ভ্যারিয়েন্টের দাম → পণ্যের সেল প্রাইস → পণ্যের দাম; বন্ধ ভ্যারিয়েন্ট বিক্রি হয় না, মোট স্টকে গোনা হয় না
 
+### migration — `20261227180000_stock_ledger`
+- নতুন `StockMovement` (স্টকের খাতা): variantId, productId, sku/label স্ন্যাপশট, change, before, after, reason (SALE, CANCEL, RETURN, ORDER_EDIT, PRODUCT_EDIT, INITIAL, PURCHASE, ADJUST, DAMAGE, LOSS, COUNT), note, orderId, refId, userId — শুধু যোগ হয়, বদলায় না
+- `OrderItem.unitCost` — বিক্রির মুহূর্তের কেনা দাম (`linkOrderStock`)
+- চালুর সময় প্রতিটি ভ্যারিয়েন্টে একটা "শুরুর স্টক" লাইন
+- স্টক বদলের সব পথ (`takeStock`, `returnStock`, পণ্যের ফর্ম, গণনা) খাতায় লেখে
+

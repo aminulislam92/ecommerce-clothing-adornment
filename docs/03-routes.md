@@ -121,6 +121,7 @@
 | `account.ts` | `saveAddress`, `deleteAddress`, `setDefaultAddress`, `toggleWishlist` | লগইন | ✅ |
 | `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
 | `admin/attributes.ts` | `saveAttribute`, `deleteAttribute`, `addAttributeValue`, `updateAttributeValue`, `deleteAttributeValue`, `reorderAttributeValues` | `products:edit` | ✅ |
+| `admin/stock.ts` | `saveStockSheet` (কেনা দাম + গোনা স্টক — পার্থক্যটা বসে, খাতায় "গণনা") | `products:edit` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
 | `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
@@ -132,6 +133,14 @@
 | রুট | কাজ |
 |---|---|
 | `/admin/attributes` | অ্যাট্রিবিউট (সাইজ, কালার, কাপড়…) ও তাদের মান — রঙ/ছবির সোয়াচ, ক্রম; ব্যবহৃত মান মোছা যায় না, নাম বদলালে ভ্যারিয়েন্টের লেখা নিজে হালনাগাদ |
+
+## স্টক
+
+| রুট | কাজ |
+|---|---|
+| `/admin/products/stock?f=nocost\|low\|out&q=` | সব ভ্যারিয়েন্টের কেনা দাম ও স্টক একসাথে, মার্জিন, স্টকের মোট কেনা মূল্য |
+| `/admin/products/[id]` | নিচে স্টকের খাতা (শেষ ৩০ লাইন) |
+| দোকানের ফিল্টার | `?size=M&color=Red&<অ্যাট্রিবিউট-স্লাগ>=মান` — সব মান একই ভ্যারিয়েন্টে মিলতে হয়; আসল স্লাগ ছাড়া বাকি প্যারামিটার (fbclid, utm) উপেক্ষা |
 
 ## মার্কেটিং রুট
 

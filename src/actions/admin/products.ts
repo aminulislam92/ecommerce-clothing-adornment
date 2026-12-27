@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
 import { uniqueSlug } from "@/lib/slug";
 import { unitPrice } from "@/lib/pricing";
+import { logMovement } from "@/lib/order-stock";
 import { nestedValidationError, type ActionResult } from "@/lib/action-result";
 import { productSchema, type ProductInput } from "@/validations/catalog";
 
@@ -14,7 +15,7 @@ export async function saveProduct(
   id: string | null,
   input: ProductInput,
 ): Promise<ActionResult<{ id: string }>> {
-  await requirePermission("products:edit");
+  const user = await requirePermission("products:edit");
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return nestedValidationError(parsed.error);
   const d = parsed.data;
@@ -194,16 +195,18 @@ export async function saveProduct(
 
     const options: { variantId: string; attributeId: string; valueId: string }[] = [];
     for (const v of variants) {
+      const prev = v.id
+        ? await tx.productVariant.findUnique({ where: { id: v.id }, select: { stock: true } })
+        : null;
+      const sel = { id: true, productId: true, sku: true, label: true, stock: true } as const;
       const saved = v.id
-        ? await tx.productVariant.update({
-            where: { id: v.id },
-            data: v.data,
-            select: { id: true },
-          })
-        : await tx.productVariant.create({
-            data: { ...v.data, productId: pid },
-            select: { id: true },
-          });
+        ? await tx.productVariant.update({ where: { id: v.id }, data: v.data, select: sel })
+        : await tx.productVariant.create({ data: { ...v.data, productId: pid }, select: sel });
+      // স্টকের খাতা — ফর্মে হাতে বদলানো বা নতুন ভ্যারিয়েন্টের শুরুর স্টক
+      await logMovement(tx, saved, saved.stock - (prev?.stock ?? 0), {
+        reason: prev ? "PRODUCT_EDIT" : "INITIAL",
+        userId: user.id,
+      });
       for (const o of v.options)
         options.push({ variantId: saved.id, attributeId: o.attributeId, valueId: o.valueId });
     }

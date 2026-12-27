@@ -56,8 +56,8 @@ export type ProductFilters = {
   category?: string; // slug
   q?: string;
   brand?: string; // slug
-  size?: string;
-  color?: string;
+  // অ্যাট্রিবিউটের স্লাগ → মান, যেমন { size: "M", color: "Red", fabric: "সুতি" }
+  attrs?: Record<string, string>;
   min?: number;
   max?: number;
   inStock?: boolean;
@@ -263,17 +263,30 @@ async function buildWhere(f: ProductFilters): Promise<Prisma.ProductWhereInput |
         { brand: { name: { contains: q, mode: "insensitive" } } },
         { category: { name: { contains: q, mode: "insensitive" } } },
         { variants: { some: { sku: { equals: q.toUpperCase() } } } },
+        // ভ্যারিয়েন্টের মান দিয়েও খোঁজা — "লিনেন", "লাল", "XL"
+        { variants: { some: { isActive: true, label: { contains: q, mode: "insensitive" } } } },
       ],
     });
   }
   if (f.brand) and.push({ brand: { slug: f.brand } });
-  if (f.size || f.color) {
+  const attrs = Object.entries(f.attrs ?? {});
+  if (attrs.length) {
+    // সব বাছাই একই ভ্যারিয়েন্টে মিলতে হবে — "লাল আর M" মানে লাল-M ভ্যারিয়েন্টটা আছে
     and.push({
       variants: {
         some: {
-          ...(f.size ? { size: { equals: f.size, mode: "insensitive" } } : {}),
-          ...(f.color ? { color: { equals: f.color, mode: "insensitive" } } : {}),
+          isActive: true,
           ...(f.inStock ? { stock: { gt: 0 } } : {}),
+          AND: attrs.map(([slug, value]) => ({
+            options: {
+              some: {
+                value: {
+                  value: { equals: value, mode: "insensitive" as const },
+                  attribute: { slug },
+                },
+              },
+            },
+          })),
         },
       },
     });
@@ -319,44 +332,62 @@ export async function getProducts(f: ProductFilters) {
   };
 }
 
-/** ফিল্টার প্যানেলের বিকল্প: ব্র্যান্ড, সাইজ, কালার, দামের পরিসর — বর্তমান ক্যাটাগরি/সার্চের মধ্যে */
+export type FacetAttribute = {
+  slug: string;
+  name: string;
+  kind: "TEXT" | "COLOR" | "IMAGE";
+  values: { value: string; hex: string | null; image: string | null }[];
+};
+
+/** সব অ্যাট্রিবিউটের স্লাগ — URL-এর কোন প্যারামিটার ফিল্টার আর কোনটা নয় (fbclid ইত্যাদি) */
+export async function getAttributeSlugs(): Promise<string[]> {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("hours");
+  const rows = await prisma.attribute.findMany({ select: { slug: true } });
+  return rows.map((r) => r.slug);
+}
+
+/** ফিল্টার প্যানেলের বিকল্প: ব্র্যান্ড, অ্যাট্রিবিউট (সাইজ/কালার/কাপড়…), দামের পরিসর — বর্তমান ক্যাটাগরি/সার্চের মধ্যে */
 export async function getFacets(scope: { category?: string; q?: string }) {
   "use cache";
   cacheTag("catalog");
   cacheLife("minutes");
   const where = await buildWhere(scope);
-  if (!where) return { brands: [], sizes: [], colors: [], minPrice: 0, maxPrice: 0 };
-  const [brands, variants, price] = await Promise.all([
+  if (!where) return { brands: [], attributes: [] as FacetAttribute[], minPrice: 0, maxPrice: 0 };
+  const [brands, values, price] = await Promise.all([
     prisma.brand.findMany({
       where: { products: { some: where } },
       orderBy: { name: "asc" },
       select: { name: true, slug: true },
     }),
-    prisma.productVariant.findMany({
-      where: { product: where },
-      distinct: ["size", "color"],
-      select: { size: true, color: true },
+    // এই তালিকার পণ্যের চালু ভ্যারিয়েন্টে আছে এমন মানগুলো
+    prisma.attributeValue.findMany({
+      where: { options: { some: { variant: { isActive: true, product: where } } } },
+      orderBy: [{ attribute: { position: "asc" } }, { position: "asc" }, { value: "asc" }],
+      select: {
+        value: true,
+        hex: true,
+        image: true,
+        attribute: { select: { slug: true, name: true, kind: true } },
+      },
     }),
-    prisma.product.aggregate({ where, _min: { minPrice: true }, _max: { minPrice: true } }),
+    prisma.product.aggregate({ where, _min: { minPrice: true }, _max: { maxPrice: true } }),
   ]);
-  const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "FREE"];
-  const sizes = [...new Set(variants.map((v) => v.size).filter((s): s is string => !!s))].sort(
-    (a, b) => {
-      const ia = SIZE_ORDER.indexOf(a.toUpperCase());
-      const ib = SIZE_ORDER.indexOf(b.toUpperCase());
-      if (ia >= 0 && ib >= 0) return ia - ib;
-      if (ia >= 0) return -1;
-      if (ib >= 0) return 1;
-      return a.localeCompare(b, undefined, { numeric: true });
-    },
-  );
-  const colors = [...new Set(variants.map((v) => v.color).filter((c): c is string => !!c))].sort();
+  const attributes: FacetAttribute[] = [];
+  for (const v of values) {
+    let a = attributes.find((x) => x.slug === v.attribute.slug);
+    if (!a) {
+      a = { ...v.attribute, values: [] };
+      attributes.push(a);
+    }
+    a.values.push({ value: v.value, hex: v.hex, image: v.image });
+  }
   return {
     brands,
-    sizes,
-    colors,
+    attributes,
     minPrice: Math.floor(Number(price._min.minPrice ?? 0)),
-    maxPrice: Math.ceil(Number(price._max.minPrice ?? 0)),
+    maxPrice: Math.ceil(Number(price._max.maxPrice ?? 0)),
   };
 }
 

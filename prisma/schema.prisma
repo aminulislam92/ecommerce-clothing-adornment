@@ -251,6 +251,7 @@ model ProductVariant {
   cartItems  CartItem[]
   orderItems OrderItem[]
   options    VariantOption[]
+  movements  StockMovement[]
 
   @@index([productId, position])
 }
@@ -439,7 +440,47 @@ model OrderItem {
   productName String
   variantInfo String?
   unitPrice   Decimal         @db.Decimal(10, 2)
+  // বিক্রির মুহূর্তের কেনা দাম — পরে দাম বদলালেও পুরনো লাভ ঠিক থাকে (না থাকলে null)
+  unitCost    Decimal?        @db.Decimal(10, 2)
   quantity    Int
+}
+
+enum StockReason {
+  SALE // অর্ডার
+  CANCEL // বাতিলে ফেরত
+  RETURN // কুরিয়ার/কাস্টমার ফেরত
+  ORDER_EDIT // অর্ডার এডিট
+  PRODUCT_EDIT // পণ্যের ফর্মে বদল
+  INITIAL // নতুন ভ্যারিয়েন্টের শুরুর স্টক
+  PURCHASE // ক্রয়ের মাল এসেছে
+  ADJUST // হাতে সমন্বয়
+  DAMAGE // নষ্ট
+  LOSS // হারানো/চুরি
+  COUNT // গণনার পরে ঠিক করা
+}
+
+// স্টকের খাতা — প্রতিটি বদল এক লাইন, কখনো মোছা/বদলানো হয় না
+model StockMovement {
+  id        String          @id @default(cuid())
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productId String?
+  sku       String // ভ্যারিয়েন্ট মুছে গেলেও খাতায় চেনা যায়
+  label     String?
+  change    Int // + বাড়ল, − কমল
+  before    Int
+  after     Int
+  reason    StockReason
+  note      String?
+  orderId   String?
+  refId     String? // ক্রয় ইত্যাদির id
+  userId    String?
+  createdAt DateTime        @default(now())
+
+  @@index([variantId, createdAt])
+  @@index([productId, createdAt])
+  @@index([createdAt])
+  @@index([orderId])
 }
 
 model Payment {

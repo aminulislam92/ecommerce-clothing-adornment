@@ -3,20 +3,20 @@
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { FacetAttribute } from "@/lib/catalog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 type Facets = {
   brands: { name: string; slug: string }[];
-  sizes: string[];
-  colors: string[];
+  attributes: FacetAttribute[];
   minPrice: number;
   maxPrice: number;
 };
+// অ্যাট্রিবিউটের ফিল্টার স্লাগ নামেই থাকে: { size: "M", fabric: "সুতি" }
 type Current = {
+  [attr: string]: string | number | boolean | undefined;
   q?: string;
   brand?: string;
-  size?: string;
-  color?: string;
   min?: number;
   max?: number;
   inStock?: boolean;
@@ -41,10 +41,11 @@ function Chip({
   checked: boolean;
   children: React.ReactNode;
 }) {
+
   return (
     <label
       className={cn(
-        "has-[:focus-visible]:ring-brand/30 cursor-pointer rounded-full border px-3 py-1.5 text-sm has-[:focus-visible]:ring-3",
+        "has-[:focus-visible]:ring-brand/30 flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm has-[:focus-visible]:ring-3",
         checked
           ? "border-brand bg-brand text-brand-ink"
           : "bg-background hover:border-foreground/40",
@@ -89,37 +90,40 @@ function FilterForm({
       {current.q ? <input type="hidden" name="q" value={current.q} /> : null}
       {current.sort ? <input type="hidden" name="sort" value={current.sort} /> : null}
 
-      {facets.sizes.length ? (
-        <fieldset>
-          <legend className="mb-2 font-medium">সাইজ</legend>
-          <div className="flex flex-wrap gap-2">
-            <Chip name="size" value="" checked={!current.size}>
-              সব
-            </Chip>
-            {facets.sizes.map((s) => (
-              <Chip key={s} name="size" value={s} checked={current.size === s}>
-                {s}
+      {facets.attributes.map((a) => {
+        const cur = typeof current[a.slug] === "string" ? (current[a.slug] as string) : undefined;
+        return (
+          <fieldset key={a.slug}>
+            <legend className="mb-2 font-medium">{a.name}</legend>
+            <div className="flex flex-wrap gap-2">
+              <Chip name={a.slug} value="" checked={!cur}>
+                সব
               </Chip>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-
-      {facets.colors.length ? (
-        <fieldset>
-          <legend className="mb-2 font-medium">কালার</legend>
-          <div className="flex flex-wrap gap-2">
-            <Chip name="color" value="" checked={!current.color}>
-              সব
-            </Chip>
-            {facets.colors.map((c) => (
-              <Chip key={c} name="color" value={c} checked={current.color === c}>
-                {c}
-              </Chip>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
+              {a.values.map((v) => (
+                <Chip
+                  key={v.value}
+                  name={a.slug}
+                  value={v.value}
+                  checked={cur?.toLowerCase() === v.value.toLowerCase()}
+                >
+                  {a.kind === "COLOR" && v.hex ? (
+                    <span
+                      aria-hidden
+                      className="size-3.5 rounded-full border border-black/15"
+                      style={{ backgroundColor: v.hex }}
+                    />
+                  ) : null}
+                  {a.kind === "IMAGE" && v.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={v.image} alt="" className="size-4 rounded object-cover" />
+                  ) : null}
+                  {v.value}
+                </Chip>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
 
       {facets.brands.length ? (
         <fieldset>
@@ -208,8 +212,7 @@ export function Filters({
   const [open, setOpen] = useState(false);
   const activeCount = [
     current.brand,
-    current.size,
-    current.color,
+    ...facets.attributes.map((a) => current[a.slug]),
     current.min,
     current.max,
     current.inStock,

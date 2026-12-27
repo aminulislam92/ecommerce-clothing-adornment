@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { formatBDT } from "@/lib/format";
 import { variantLabel } from "@/lib/cart";
-import { returnStock, StockError, takeStock } from "@/lib/order-stock";
+import { linkOrderStock, returnStock, StockError, takeStock } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 import { orderEditSchema, type OrderEditInput } from "@/validations/manual-order";
@@ -64,8 +64,9 @@ export async function updateOrder(id: string, input: OrderEditInput): Promise<Ac
       if (locked.count === 0)
         throw new EditError("অর্ডারটি এর মধ্যে বদলে গেছে — পেজ রিফ্রেশ করে আবার চেষ্টা করুন");
       // পুরনো পণ্য স্টকে ফেরত, নতুন পণ্য স্টক থেকে — পরিমাণ বাড়লে/কমলে ঠিক হিসাব
-      await returnStock(tx, order.items);
-      await takeStock(tx, lines);
+      const ref = { reason: "ORDER_EDIT" as const, orderId: order.id, userId: user.id };
+      await returnStock(tx, order.items, ref);
+      await takeStock(tx, lines, ref);
       await tx.orderItem.deleteMany({ where: { orderId: order.id } });
       await tx.order.update({
         where: { id: order.id },
@@ -111,6 +112,15 @@ export async function updateOrder(id: string, input: OrderEditInput): Promise<Ac
           },
         },
       });
+      // আগের কেনা দাম রাখা (একই ভ্যারিয়েন্ট), নতুনগুলোতে এখনকার কেনা দাম
+      for (const old of order.items) {
+        if (old.variantId && old.unitCost !== null)
+          await tx.orderItem.updateMany({
+            where: { orderId: order.id, variantId: old.variantId },
+            data: { unitCost: old.unitCost },
+          });
+      }
+      await linkOrderStock(tx, [], order.id);
     });
   } catch (e) {
     if (e instanceof EditError || e instanceof StockError) return { ok: false, error: e.message };
