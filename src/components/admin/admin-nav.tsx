@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  ClipboardList,
+  Factory,
+  Warehouse,
   CircleUserRound,
   Boxes,
   ExternalLink,
@@ -32,6 +35,9 @@ const ICONS = {
   "/admin/categories": FolderTree,
   "/admin/attributes": SlidersHorizontal,
   "/admin/brands": Tags,
+  "/admin/stock": Warehouse,
+  "/admin/purchases": ClipboardList,
+  "/admin/suppliers": Factory,
   "/admin/customers": Users,
   "/admin/coupons": Tag,
   "/admin/reports": BarChart3,

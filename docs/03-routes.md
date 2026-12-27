@@ -121,7 +121,8 @@
 | `account.ts` | `saveAddress`, `deleteAddress`, `setDefaultAddress`, `toggleWishlist` | লগইন | ✅ |
 | `admin/settings.ts` | `saveSettings` | `settings:manage` | ✅ |
 | `admin/attributes.ts` | `saveAttribute`, `deleteAttribute`, `addAttributeValue`, `updateAttributeValue`, `deleteAttributeValue`, `reorderAttributeValues` | `products:edit` | ✅ |
-| `admin/stock.ts` | `saveStockSheet` (কেনা দাম + গোনা স্টক — পার্থক্যটা বসে, খাতায় "গণনা") | `products:edit` | ✅ |
+| `admin/stock.ts` | `saveStockSheet` (কেনা দাম + গোনা স্টক — পার্থক্যটা বসে, খাতায় "গণনা") `products:edit`; `adjustStock` (নষ্ট/হারানো/সমন্বয়), `searchStockVariants` `inventory:manage` | — | ✅ |
+| `admin/purchases.ts` | `saveSupplier`, `setSupplierActive`, `searchPurchaseVariants`, `savePurchase`, `receivePurchase`, `closePurchase`, `cancelPurchase`, `addSupplierPayment`, `deleteSupplierPayment` | `purchases:manage` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
 | `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
@@ -141,6 +142,17 @@
 | `/admin/products/stock?f=nocost\|low\|out&q=` | সব ভ্যারিয়েন্টের কেনা দাম ও স্টক একসাথে, মার্জিন, স্টকের মোট কেনা মূল্য |
 | `/admin/products/[id]` | নিচে স্টকের খাতা (শেষ ৩০ লাইন) |
 | দোকানের ফিল্টার | `?size=M&color=Red&<অ্যাট্রিবিউট-স্লাগ>=মান` — সব মান একই ভ্যারিয়েন্টে মিলতে হয়; আসল স্লাগ ছাড়া বাকি প্যারামিটার (fbclid, utm) উপেক্ষা |
+
+## ক্রয় ও সাপ্লায়ার
+
+| রুট | কাজ |
+|---|---|
+| `/admin/stock?r=&q=` | স্টক সমন্বয় (নষ্ট, হারানো, অন্য — কারণসহ) আর পুরো দোকানের স্টকের খাতা |
+| `/admin/purchases?s=` | ক্রয়ের তালিকা (চলমান/খসড়া/সব এসেছে/বাতিল), সাপ্লায়ারদের মোট বাকি |
+| `/admin/purchases/new?supplier=` | নতুন ক্রয় — পণ্য খোঁজা, পরিমাণ, কেনা দাম, ভাড়া, ছাড় |
+| `/admin/purchases/[id]` | এডিট (মাল আসার আগে), মাল বুঝে নেওয়া (আংশিকও), বাকিটা না এলে বন্ধ, বাতিল, সাপ্লায়ারকে টাকা |
+| `/admin/purchases/[id]/print` | ক্রয়ের কাগজ (A4) |
+| `/admin/suppliers`, `/admin/suppliers/[id]` | সাপ্লায়ার — মোট কেনা, দেওয়া, বাকি/অগ্রিম; ক্রয় ও পরিশোধের তালিকা |
 
 ## মার্কেটিং রুট
 

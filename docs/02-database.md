@@ -209,3 +209,11 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - চালুর সময় প্রতিটি ভ্যারিয়েন্টে একটা "শুরুর স্টক" লাইন
 - স্টক বদলের সব পথ (`takeStock`, `returnStock`, পণ্যের ফর্ম, গণনা) খাতায় লেখে
 
+### migration — `20261227190000_purchases`
+- `Supplier` (name, phone, address, note, isActive)
+- `Purchase` (number `PO-YYMMDD-XXXX`, supplierId, status DRAFT/ORDERED/PARTIAL/RECEIVED/CANCELLED, expectedAt, orderedAt, receivedAt, subtotal, extraCost, discount, total, note), `PurchaseItem` (variantId, title/label/sku স্ন্যাপশট, quantity, received, unitCost)
+- `SupplierPayment` (supplierId, purchaseId?, amount, method CASH/BKASH/NAGAD/BANK/OTHER, paidAt, note)
+- মাল এলে: স্টক বাড়ে, `costPrice` = গড় (weighted average) — নতুন মালের দাম ভাড়া যোগ ও ছাড় বাদ দিয়ে (landed cost); খাতায় PURCHASE, refId = ক্রয়
+- বাকি = ORDERED/PARTIAL/RECEIVED ক্রয়ের মোট − পরিশোধ; আংশিক ক্রয় "বন্ধ" করলে মোট = এসে পৌঁছানো মালের দাম
+- নতুন অনুমতি: `purchases:manage`, `inventory:manage` (ম্যানেজার, অ্যাডমিন)
+
