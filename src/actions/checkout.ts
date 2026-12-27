@@ -16,6 +16,8 @@ import { StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { checkoutSchema, normalizePhone, type CheckoutInput } from "@/validations/checkout";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
+import { getIntegrations, isOnlinePaymentOn } from "@/lib/integrations";
+import { expireUnpaidOnline, startOnlinePayment } from "@/lib/payment/online";
 
 async function findCoupon(code: string) {
   const c = await prisma.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
@@ -74,6 +76,12 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
       error: `স্টক বদলেছে: ${unavailable.map((l) => l.title).join(", ")} — কার্ট দেখে আবার চেষ্টা করুন`,
     };
 
+  const online = data.paymentMethod === "SSLCOMMERZ";
+  if (online && !isOnlinePaymentOn(await getIntegrations()))
+    return { ok: false, error: "অনলাইন পেমেন্ট এখন বন্ধ — ক্যাশ অন ডেলিভারি বাছাই করুন" };
+  // পেমেন্ট না করে চলে যাওয়া পুরনো অর্ডারের স্টক ছেড়ে দেওয়া
+  await expireUnpaidOnline().catch(() => {});
+
   const site = await getSite();
   const district = findDistrict(data.district)!;
   const zone = zoneFor(district.name, data.dhakaArea);
@@ -92,8 +100,9 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   const user = await getCurrentUser();
 
   let orderNumber = "";
+  let orderId = "";
   try {
-    orderNumber = await prisma.$transaction(async (tx) => {
+    ({ orderNumber, orderId } = await prisma.$transaction(async (tx) => {
       await takeStock(
         tx,
         lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, title: l.title })),
@@ -111,12 +120,12 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
 
       const number = await uniqueOrderNumber(tx, generateOrderNumber);
 
-      await tx.order.create({
+      const created = await tx.order.create({
         data: {
           orderNumber: number,
           userId: user?.id ?? null,
           source: "WEBSITE",
-          paymentMethod: "COD",
+          paymentMethod: online ? "SSLCOMMERZ" : "COD",
           deliveryZone: zone,
           customerName: data.name,
           customerPhone: data.phone,
@@ -133,7 +142,14 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
           discount: totals.discount,
           total: totals.total,
           couponId,
-          activity: { create: { kind: "CREATED", message: "ওয়েবসাইট থেকে অর্ডার" } },
+          activity: {
+            create: {
+              kind: "CREATED",
+              message: online
+                ? "ওয়েবসাইট থেকে অর্ডার — অনলাইন পেমেন্টের অপেক্ষায়"
+                : "ওয়েবসাইট থেকে অর্ডার",
+            },
+          },
           items: {
             create: lines.map((l) => ({
               variantId: l.variantId,
@@ -150,8 +166,8 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
       await tx.incompleteCheckout.deleteMany({
         where: { OR: [{ sessionId: sid }, { phone: data.phone }] },
       });
-      return number;
-    });
+      return { orderNumber: number, orderId: created.id };
+    }));
   } catch (e) {
     if (e instanceof CheckoutError || e instanceof StockError)
       return { ok: false, error: e.message };
@@ -167,7 +183,13 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
     path: "/",
     maxAge: 60 * 60 * 24,
   });
+  if (online) {
+    // মালিককে খবর যায় টাকা আসার পর (confirmPayment) — না দিলে অর্ডার নিজে বাতিল হয়
+    const pay = await startOnlinePayment(orderId);
+    redirect(pay.ok ? pay.url : `/order/pay/${orderNumber}?status=error`);
+  }
   await notifyOwnerNewOrder({
+    id: orderId,
     orderNumber,
     customerName: data.name,
     customerPhone: data.phone,

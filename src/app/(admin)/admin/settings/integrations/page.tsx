@@ -3,7 +3,13 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
-import { getIntegrations, isPathaoReady, isSmsReady, isSteadfastReady } from "@/lib/integrations";
+import {
+  getIntegrations,
+  isPathaoReady,
+  isSmsReady,
+  isSslczReady,
+  isSteadfastReady,
+} from "@/lib/integrations";
 import { maskSecret } from "@/lib/secrets";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,14 +17,14 @@ import { PageHeader } from "@/components/admin/page-header";
 import { SettingsTabs } from "@/components/admin/settings-tabs";
 import { IntegrationsForm } from "@/components/admin/integrations-form";
 
-export const metadata: Metadata = { title: "কুরিয়ার ও SMS" };
+export const metadata: Metadata = { title: "পেমেন্ট, কুরিয়ার ও SMS" };
 
 export default function IntegrationsPage() {
   return (
     <>
       <PageHeader
         title="সেটিংস"
-        description="কুরিয়ার আর SMS-এর চাবি — চাবিগুলো এনক্রিপ্ট করে রাখা হয়, স্ক্রিনে শুধু শেষের ৪ অক্ষর দেখায়।"
+        description="অনলাইন পেমেন্ট, কুরিয়ার আর SMS-এর চাবি — চাবিগুলো এনক্রিপ্ট করে রাখা হয়, স্ক্রিনে শুধু শেষের ৪ অক্ষর দেখায়।"
       />
       <SettingsTabs active="integrations" />
       <Suspense fallback={<Skeleton className="h-[800px] max-w-2xl" />}>
@@ -79,6 +85,14 @@ async function Content() {
             notifyCustomerConfirmed: i.sms.notifyCustomerConfirmed,
             notifyCustomerShipped: i.sms.notifyCustomerShipped,
             ready: isSmsReady(i),
+          },
+          sslcommerz: {
+            storeId: i.sslcommerz.storeId,
+            storePasswordMask: maskSecret(i.sslcommerz.storePassword),
+            live: i.sslcommerz.live,
+            enabled: i.sslcommerz.enabled,
+            ready: isSslczReady(i),
+            ipnUrl: `${origin}/api/payment/sslcommerz/ipn`,
           },
         }}
       />

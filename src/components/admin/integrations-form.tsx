@@ -44,6 +44,14 @@ export type IntegrationsView = {
     notifyCustomerShipped: boolean;
     ready: boolean;
   };
+  sslcommerz: {
+    storeId: string;
+    storePasswordMask: string;
+    live: boolean;
+    enabled: boolean;
+    ready: boolean;
+    ipnUrl: string;
+  };
 };
 
 type Errors = Record<string, string[] | undefined>;
@@ -180,11 +188,17 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
       notifyCustomerConfirmed: view.sms.notifyCustomerConfirmed,
       notifyCustomerShipped: view.sms.notifyCustomerShipped,
     },
+    sslcommerz: {
+      storeId: view.sslcommerz.storeId,
+      storePassword: "",
+      live: view.sslcommerz.live,
+      enabled: view.sslcommerz.enabled,
+    },
   });
   const [errors, setErrors] = useState<Errors>({});
   const [testPhone, setTestPhone] = useState("");
   const [pending, start] = useTransition();
-  const set = <K extends "steadfast" | "pathao" | "sms">(
+  const set = <K extends "steadfast" | "pathao" | "sms" | "sslcommerz">(
     k: K,
     patch: Partial<IntegrationsInput[K]>,
   ) => setV((x) => ({ ...x, [k]: { ...x[k], ...patch } }));
@@ -218,6 +232,7 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
               steadfast: { apiKey: "", secretKey: "" },
               pathao: { ...x.pathao, clientSecret: "", password: "", webhookSecret: "" },
               sms: { ...x.sms, apiKey: "" },
+              sslcommerz: { ...x.sslcommerz, storePassword: "" },
             }));
           }
           return r;
@@ -252,6 +267,44 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
           অর্ডার তালিকা থেকে একসাথে বুক করলে এই কুরিয়ারে যাবে। অর্ডারের পেজ থেকে যেকোনোটায় বুক করা যায়।
         </p>
       </section>
+
+      <Card
+        title="অনলাইন পেমেন্ট (SSLCommerz)"
+        ready={view.sslcommerz.ready}
+        hint="বিকাশ, নগদ, রকেট, কার্ড ও ব্যাংক — SSLCommerz মার্চেন্ট অ্যাকাউন্টের Store ID ও Store Password।"
+        onTest={() => run(() => testIntegration("sslcommerz"))}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="ssl-id">Store ID</Label>
+            <Input
+              id="ssl-id"
+              autoComplete="off"
+              value={v.sslcommerz.storeId}
+              onChange={(e) => set("sslcommerz", { storeId: e.target.value })}
+              className="h-10 font-mono"
+            />
+          </div>
+          <Secret
+            id="ssl-pass"
+            label="Store Password"
+            mask={view.sslcommerz.storePasswordMask}
+            value={v.sslcommerz.storePassword}
+            onChange={(x) => set("sslcommerz", { storePassword: x })}
+          />
+        </div>
+        <Toggle
+          label="আসল পেমেন্ট (লাইভ) — বন্ধ থাকলে sandbox, টাকা কাটে না"
+          checked={v.sslcommerz.live}
+          onChange={(x) => set("sslcommerz", { live: x })}
+        />
+        <Toggle
+          label="চেকআউটে অনলাইন পেমেন্ট দেখান"
+          checked={v.sslcommerz.enabled}
+          onChange={(x) => set("sslcommerz", { enabled: x })}
+        />
+        <CopyField label="SSLCommerz প্যানেলে IPN URL" value={view.sslcommerz.ipnUrl} />
+      </Card>
 
       <Card
         title="স্টিডফাস্ট (Steadfast)"

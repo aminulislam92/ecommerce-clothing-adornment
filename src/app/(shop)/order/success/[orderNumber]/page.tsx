@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { LAST_ORDER_COOKIE } from "@/lib/cart";
@@ -36,6 +37,10 @@ async function Success({
     ? await prisma.order.findUnique({ where: { orderNumber }, include: { items: true } })
     : null;
   const site = await getSite();
+  // অনলাইন পেমেন্ট এখনো হয়নি — পেমেন্ট পেজে
+  if (order && order.paymentMethod === "SSLCOMMERZ" && order.paymentStatus !== "PAID")
+    redirect(`/order/pay/${orderNumber}`);
+  const prepaid = !!order && order.paymentStatus === "PAID";
 
   return (
     <div className="bg-background rounded-2xl border p-6 text-center">
@@ -47,11 +52,20 @@ async function Success({
 
       {order ? (
         <div className="mt-6 text-left">
-          <p className="bg-shelf rounded-xl p-3 text-sm">
-            শীঘ্রই <span className="font-medium">{maskPhone(order.customerPhone)}</span> নম্বরে ফোন
-            করে অর্ডার কনফার্ম করা হবে। পণ্য হাতে পেয়ে{" "}
-            <span className="font-medium">{formatBDT(order.total)}</span> পরিশোধ করবেন।
-          </p>
+          {prepaid ? (
+            <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-950">
+              <span className="font-medium">{formatBDT(order.total)}</span> পেমেন্ট পেয়েছি — অর্ডার
+              কনফার্ম হয়েছে। পণ্য পাঠানোর সময়{" "}
+              <span className="font-medium">{maskPhone(order.customerPhone)}</span> নম্বরে জানানো
+              হবে। ডেলিভারিতে আর কোনো টাকা দিতে হবে না।
+            </p>
+          ) : (
+            <p className="bg-shelf rounded-xl p-3 text-sm">
+              শীঘ্রই <span className="font-medium">{maskPhone(order.customerPhone)}</span> নম্বরে
+              ফোন করে অর্ডার কনফার্ম করা হবে। পণ্য হাতে পেয়ে{" "}
+              <span className="font-medium">{formatBDT(order.total)}</span> পরিশোধ করবেন।
+            </p>
+          )}
           <ul className="mt-4 divide-y text-sm">
             {order.items.map((i) => (
               <li key={i.id} className="flex justify-between gap-3 py-2">
@@ -78,7 +92,7 @@ async function Success({
               </div>
             ) : null}
             <div className="flex justify-between text-base font-bold">
-              <dt>মোট (ক্যাশ অন ডেলিভারি)</dt>
+              <dt>মোট ({prepaid ? "পরিশোধিত" : "ক্যাশ অন ডেলিভারি"})</dt>
               <dd>{formatBDT(order.total)}</dd>
             </div>
           </dl>

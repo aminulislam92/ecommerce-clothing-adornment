@@ -16,6 +16,7 @@ import { SearchForm } from "@/components/admin/search-form";
 import { Pager } from "@/components/admin/pager";
 import { OrderBulkProvider, OrderCheckbox } from "@/components/admin/order-bulk";
 import { can } from "@/lib/permissions";
+import { expireUnpaidOnline } from "@/lib/payment/online";
 import { getIntegrations, isPathaoReady, isSteadfastReady } from "@/lib/integrations";
 import { COURIER_LABEL, courierStatusLabel } from "@/lib/courier/types";
 
@@ -46,6 +47,8 @@ async function Orders({
 }) {
   const user = await requirePermission("orders:view");
   const canUpdate = can(user.role, "orders:update");
+  // পেমেন্ট না করা পুরনো অনলাইন অর্ডার বাতিল করে স্টক ছাড়া
+  await expireUnpaidOnline().catch(() => {});
   const sp = await searchParams;
   const q = getParam(sp, "q");
   const statusParam = getParam(sp, "status");
@@ -196,6 +199,17 @@ async function Orders({
                       >
                         {STATUS_LABEL[o.status]}
                       </span>
+                      {o.paymentMethod === "SSLCOMMERZ" ? (
+                        o.paymentStatus === "PAID" ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900">
+                            অনলাইনে পরিশোধিত
+                          </span>
+                        ) : o.status === "PENDING" ? (
+                          <span className="rounded-full px-2 py-0.5 text-xs text-amber-900 ring-1 ring-amber-300">
+                            পেমেন্টের অপেক্ষায়
+                          </span>
+                        ) : null
+                      ) : null}
                     </div>
                     <p className="text-muted-foreground mt-0.5 text-sm">
                       {o.customerPhone} · {[addr.area, addr.district].filter(Boolean).join(", ")}

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getCartLines } from "@/lib/cart";
 import { getSite } from "@/lib/catalog";
 import { getCurrentUser } from "@/lib/dal";
+import { getIntegrations, isOnlinePaymentOn } from "@/lib/integrations";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckoutForm } from "@/components/shop/checkout-form";
 
@@ -29,7 +30,7 @@ async function CheckoutContent() {
   const lines = await getCartLines();
   if (lines.length === 0 || lines.some((l) => !l.available)) redirect("/cart");
   const site = await getSite();
-  const user = await getCurrentUser();
+  const [user, integrations] = await Promise.all([getCurrentUser(), getIntegrations()]);
   return (
     <CheckoutForm
       lines={lines.map(({ id, title, variantInfo, price, quantity, image }) => ({
@@ -46,6 +47,7 @@ async function CheckoutContent() {
         deliveryOutsideDhaka: site.deliveryOutsideDhaka,
       }}
       defaults={{ name: user?.name ?? "", phone: user?.phone ?? "" }}
+      onlinePayment={isOnlinePaymentOn(integrations)}
     />
   );
 }
