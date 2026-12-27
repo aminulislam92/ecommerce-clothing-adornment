@@ -77,7 +77,12 @@ async function Orders({
       include: { _count: { select: { items: true } } },
     }),
     prisma.order.groupBy({ by: ["status"], where: search, _count: { _all: true } }),
-    prisma.incompleteCheckout.count({ where: { updatedAt: { lt: fiveMinutesAgo() } } }),
+    prisma.incompleteCheckout.count({
+      where: {
+        updatedAt: { lt: fiveMinutesAgo() },
+        status: { in: ["NEW", "CALLED", "NO_ANSWER"] },
+      },
+    }),
     getIntegrations(),
   ]);
   const countOf = (s: OrderStatus) => counts.find((c) => c.status === s)?._count._all ?? 0;

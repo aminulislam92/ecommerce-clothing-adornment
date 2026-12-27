@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/dal";
 import { CART_COOKIE, CART_MAX_AGE, MAX_LINE_QTY, readCartSessionId } from "@/lib/cart";
 
 type CartResult = { ok: true; count: number } | { ok: false; error: string };
@@ -60,8 +61,31 @@ export async function addToCart(variantId: string, quantity = 1): Promise<CartRe
     create: { cartId: cart.id, variantId: variant.id, quantity: next },
     update: { quantity: next },
   });
+  await linkCartToUser(cart.id);
   refresh();
   return { ok: true, count: await countFor(cart.id) };
+}
+
+/** লগইন করা কাস্টমারের কার্ট চিহ্নিত — কেনা শেষ না করলে অসম্পূর্ণ তালিকায় আসে (recovery.ts) */
+async function linkCartToUser(cartId: string) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      await prisma.cart.update({ where: { id: cartId }, data: { updatedAt: new Date() } });
+      return;
+    }
+    // একজনের একটাই চিহ্নিত কার্ট — অন্য ডিভাইসের পুরনোটা থেকে চিহ্ন সরানো
+    await prisma.cart.updateMany({
+      where: { userId: user.id, id: { not: cartId } },
+      data: { userId: null },
+    });
+    await prisma.cart.update({
+      where: { id: cartId },
+      data: { userId: user.id, updatedAt: new Date() },
+    });
+  } catch {
+    // চিহ্ন না বসলেও কার্টে যোগ হয়েছে
+  }
 }
 
 /** নিজের কার্টের আইটেম কিনা যাচাই করে তবেই বদলায় */

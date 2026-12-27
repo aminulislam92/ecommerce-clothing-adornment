@@ -35,8 +35,9 @@ async function CheckoutContent() {
   const addresses = user ? await listAddresses(user.id) : [];
   return (
     <CheckoutForm
-      lines={lines.map(({ id, title, variantInfo, price, quantity, image }) => ({
+      lines={lines.map(({ id, variantId, title, variantInfo, price, quantity, image }) => ({
         id,
+        variantId,
         title,
         variantInfo,
         price,

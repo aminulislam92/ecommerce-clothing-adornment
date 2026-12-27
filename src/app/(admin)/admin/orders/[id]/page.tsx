@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageCircle, Pencil, Phone, Printer, Tag } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { adSourceLabel, isPaidMedium } from "@/lib/reports";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { formatBDT } from "@/lib/format";
@@ -133,6 +134,13 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
           {dateFmt.format(order.createdAt)} · {SOURCE_LABEL[order.source]} থেকে
           {order.createdBy?.name ? ` · তুলেছেন ${order.createdBy.name}` : ""}
         </p>
+        {order.utmSource ? (
+          <p className="text-muted-foreground mt-1 text-sm">
+            এসেছেন: <span className="text-foreground">{adSourceLabel(order.utmSource)}</span>
+            {isPaidMedium(order.utmMedium) ? " (বিজ্ঞাপন)" : ""}
+            {order.utmCampaign ? ` · ক্যাম্পেইন ${order.utmCampaign}` : ""}
+          </p>
+        ) : null}
         <Link
           href={`/admin/orders/${order.id}/invoice`}
           target="_blank"

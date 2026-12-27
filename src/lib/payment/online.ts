@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { sendOrderEvent } from "@/lib/order-events";
 import { prisma } from "@/lib/prisma";
 import { formatBDT } from "@/lib/format";
 import { getIntegrations, isSslczReady } from "@/lib/integrations";
@@ -164,6 +166,12 @@ export async function confirmPayment(tranId: string, valId: string): Promise<Con
   if (!outcome) return { ok: true, orderNumber }; // অন্য কলব্যাক আগেই করেছে
 
   const { order, next, paid } = outcome;
+  // বিজ্ঞাপন প্ল্যাটফর্মে Purchase (অনলাইনে টাকা পাওয়া গেছে)
+  try {
+    after(() => sendOrderEvent(order.id, "paid"));
+  } catch {
+    void sendOrderEvent(order.id, "paid");
+  }
   if (next) {
     const items = await prisma.orderItem.aggregate({
       where: { orderId: order.id },

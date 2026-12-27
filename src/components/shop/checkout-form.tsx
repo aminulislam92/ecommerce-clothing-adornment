@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Banknote, CreditCard, Lock } from "lucide-react";
 import { placeOrder, previewCoupon, saveCheckoutDraft } from "@/actions/checkout";
@@ -13,9 +13,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SavedAddress } from "@/lib/addresses";
+import { trackServerEvent } from "@/actions/marketing-events";
+import { newEventId, track } from "@/lib/track-client";
 
 type Line = {
   id: string;
+  variantId: string;
   title: string;
   variantInfo: string | null;
   price: number;
@@ -62,6 +65,26 @@ export function CheckoutForm({
   const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">(
     addresses[0]?.dhakaArea ?? "",
   );
+
+  // চেকআউট খুললে একবার InitiateCheckout
+  useEffect(() => {
+    const eventId = newEventId();
+    track("InitiateCheckout", {
+      eventId,
+      value: lines.reduce((s, l) => s + l.price * l.quantity, 0),
+      items: lines.map((l) => ({
+        id: l.variantId,
+        name: l.title,
+        price: l.price,
+        quantity: l.quantity,
+      })),
+    });
+    void trackServerEvent({ name: "InitiateCheckout", eventId, url: location.href }).catch(
+      () => {},
+    );
+    // শুধু প্রথমবার — কার্ট বদলালে আবার নয়
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function pickAddress(id: string) {
     const a = addresses.find((x) => x.id === id);

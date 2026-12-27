@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Minus, Phone, Plus, ShoppingBag } from "lucide-react";
 import { addToCart } from "@/actions/cart";
+import { trackServerEvent } from "@/actions/marketing-events";
+import { newEventId, track } from "@/lib/track-client";
 import { formatBDT, toBnDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DiscountTag, Price } from "@/components/shop/price";
@@ -18,6 +20,8 @@ type Variant = {
   compareAt: number | null;
   stock: number;
 };
+
+const noopSubscribe = () => () => {};
 
 export function ProductPurchase({
   title,
@@ -44,6 +48,21 @@ export function ProductPurchase({
   const [size, setSize] = useState(firstInStock?.size ?? null);
   const [color, setColor] = useState(firstInStock?.color ?? null);
   const [qty, setQty] = useState(1);
+  // ক্যাটালগ/বিজ্ঞাপন থেকে ?v=<ভ্যারিয়েন্ট> নিয়ে এলে সেটাই বাছাই করা থাকে
+  const urlVariant = useSyncExternalStore(
+    noopSubscribe,
+    () => new URLSearchParams(window.location.search).get("v"),
+    () => null,
+  );
+  const [appliedVariant, setAppliedVariant] = useState<string | null>(null);
+  if (urlVariant && urlVariant !== appliedVariant) {
+    setAppliedVariant(urlVariant);
+    const v = variants.find((x) => x.id === urlVariant);
+    if (v) {
+      setSize(v.size);
+      setColor(v.color);
+    }
+  }
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -70,6 +89,20 @@ export function ProductPurchase({
         toast.error(res.error);
         return;
       }
+      // বিজ্ঞাপনের হিসাব — ব্রাউজার আর সার্ভার, একই eventId
+      const eventId = newEventId();
+      track("AddToCart", {
+        eventId,
+        value: selected.price * qty,
+        items: [{ id: selected.id, name: title, price: selected.price, quantity: qty }],
+      });
+      void trackServerEvent({
+        name: "AddToCart",
+        eventId,
+        variantId: selected.id,
+        quantity: qty,
+        url: location.href,
+      }).catch(() => {});
       if (buyNow) router.push("/checkout");
       else
         toast.success("কার্টে যোগ হয়েছে", {

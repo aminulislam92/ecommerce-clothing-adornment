@@ -1,0 +1,45 @@
+import { connection, NextResponse, type NextRequest } from "next/server";
+import { isCronKey } from "@/lib/cron-key";
+import { getMarketing } from "@/lib/marketing";
+import { cleanupIncomplete, scanAbandonedCarts, sendRecoverySms } from "@/lib/recovery";
+import { expireUnpaidOnline } from "@/lib/payment/online";
+import { requestOrigin } from "@/lib/request-origin";
+import { prisma } from "@/lib/prisma";
+
+// cPanel Cron Jobs প্রতি ১৫ মিনিটে ডাকে:  curl -fsS "https://দোকান/api/cron?key=…"
+// চাবি অ্যাডমিন → সেটিংস → মার্কেটিং-এ দেখা যায়।
+
+async function run(req: NextRequest) {
+  await connection();
+  const key = req.nextUrl.searchParams.get("key") ?? req.headers.get("x-cron-key");
+  if (!(await isCronKey(key))) return NextResponse.json({ ok: false }, { status: 401 });
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || requestOrigin(req);
+  const out: Record<string, unknown> = {};
+  const step = async (name: string, fn: () => Promise<unknown>) => {
+    try {
+      out[name] = await fn();
+    } catch (e) {
+      console.error(`[cron] ${name}`, e);
+      out[name] = "error";
+    }
+  };
+  const m = await getMarketing();
+  await step("expiredOnline", () => expireUnpaidOnline());
+  await step("abandonedCarts", () => scanAbandonedCarts(m.recovery.delayMinutes));
+  await step("recoverySms", () => sendRecoverySms(origin));
+  await step("cleanup", () => cleanupIncomplete());
+  // সার্ভার ইভেন্টের লগ ৬০ দিন
+  await step(
+    "eventLog",
+    async () =>
+      (
+        await prisma.marketingEventLog.deleteMany({
+          where: { createdAt: { lt: new Date(Date.now() - 60 * 864e5) } },
+        })
+      ).count,
+  );
+  return NextResponse.json({ ok: true, ...out });
+}
+
+export const GET = run;
+export const POST = run;
