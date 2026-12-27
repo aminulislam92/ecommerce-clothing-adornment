@@ -14,7 +14,9 @@ const PERMISSIONS = {
   "coupons:manage": ["MANAGER", "ADMIN"],
   "reports:view": ["MANAGER", "ADMIN"],
   "settings:manage": ["ADMIN"],
-  "staff:manage": ["ADMIN"],
+  // ইউজার নিয়ন্ত্রণ: ম্যানেজার দেখতে ও কাস্টমারের নাম/লগইন বন্ধ করতে পারেন, বাকি সব শুধু অ্যাডমিন
+  "users:view": ["MANAGER", "ADMIN"],
+  "users:manage": ["ADMIN"],
 } as const satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -25,4 +27,23 @@ export function isStaff(role?: Role | null): boolean {
 
 export function can(role: Role | null | undefined, permission: Permission): boolean {
   return !!role && (PERMISSIONS[permission] as readonly Role[]).includes(role);
+}
+
+/** ইউজার পেজে দেখানোর জন্য — অনুমতির সহজ নাম */
+export const PERMISSION_LABEL: Record<Permission, string> = {
+  "dashboard:view": "ড্যাশবোর্ড",
+  "orders:view": "অর্ডার দেখা",
+  "orders:update": "অর্ডার কনফার্ম ও কুরিয়ার",
+  "products:view": "পণ্য দেখা",
+  "products:edit": "পণ্য যোগ ও বদল",
+  "customers:view": "কাস্টমার",
+  "coupons:manage": "কুপন",
+  "reports:view": "রিপোর্ট",
+  "settings:manage": "সেটিংস",
+  "users:view": "ইউজার দেখা",
+  "users:manage": "ইউজার নিয়ন্ত্রণ",
+};
+
+export function permissionsFor(role: Role): Permission[] {
+  return (Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(role, p));
 }

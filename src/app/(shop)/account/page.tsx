@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Heart, MapPin } from "lucide-react";
+import { Heart, MapPin, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/dal";
 import { isStaff } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -44,7 +44,13 @@ async function AccountDetails() {
           <dt className="text-muted-foreground">ইমেইল</dt>
           <dd>{user.email ?? "—"}</dd>
         </dl>
-        <nav className="grid grid-cols-2 gap-2" aria-label="অ্যাকাউন্ট">
+        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="অ্যাকাউন্ট">
+          <Link
+            href="/account/profile"
+            className="hover:border-foreground/30 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium"
+          >
+            <UserRound className="text-brand size-4" /> প্রোফাইল ও পাসওয়ার্ড
+          </Link>
           <Link
             href="/account/wishlist"
             className="hover:border-foreground/30 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium"

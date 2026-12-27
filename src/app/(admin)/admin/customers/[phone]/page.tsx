@@ -48,7 +48,7 @@ async function Customer({ params }: { params: PageProps<"/admin/customers/[phone
     }),
     prisma.user.findUnique({
       where: { phone },
-      select: { name: true, email: true, createdAt: true },
+      select: { id: true, name: true, email: true, createdAt: true },
     }),
   ]);
   if (orders.length === 0 && !block && !account) notFound();
@@ -80,6 +80,14 @@ async function Customer({ params }: { params: PageProps<"/admin/customers/[phone
         <p className="text-muted-foreground text-sm">
           {phone}
           {account ? ` · অ্যাকাউন্ট আছে (${dateFmt.format(account.createdAt)} থেকে)` : ""}
+          {account && can(user.role, "users:view") ? (
+            <>
+              {" · "}
+              <Link href={`/admin/users/${account.id}`} className="text-primary underline">
+                অ্যাকাউন্ট দেখুন
+              </Link>
+            </>
+          ) : null}
         </p>
         {addr.address ? (
           <p className="mt-1 text-sm">
