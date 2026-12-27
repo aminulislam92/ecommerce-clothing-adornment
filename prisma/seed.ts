@@ -211,6 +211,125 @@ async function seedCoupons() {
   }
 }
 
+// ডেমো ব্যবসার হিসাব — কেনা দাম, সাপ্লায়ার, একটা ক্রয়, খরচ। আগে থাকলে কিছু বদলায় না।
+async function seedBusiness() {
+  // কেনা দাম না থাকলে বিক্রি দামের ৫৫–৬৫% (SKU ধরে একই থাকে) — লাভ-ক্ষতি আর স্টকের দাম দেখা যায়
+  const noCost = await prisma.productVariant.findMany({
+    where: { costPrice: null },
+    select: {
+      id: true,
+      sku: true,
+      price: true,
+      salePrice: true,
+      product: { select: { basePrice: true, salePrice: true } },
+    },
+  });
+  for (const v of noCost) {
+    const price = Number(v.salePrice ?? v.price ?? v.product.salePrice ?? v.product.basePrice);
+    const cost = Math.round((price * (0.55 + rng(v.sku)() * 0.1)) / 10) * 10;
+    await prisma.productVariant.update({
+      where: { id: v.id },
+      data: { costPrice: cost.toFixed(2) },
+    });
+  }
+
+  if (await prisma.supplier.count()) return;
+  // ডেমোর শুরুতে যেগুলো কম/শেষ, সেগুলোর নোটিফিকেশন একসাথে নয় — নতুন করে নামলে আসবে
+  await prisma.$executeRaw`UPDATE "ProductVariant" SET "stockAlert" = CASE
+    WHEN stock <= 0 THEN 2 WHEN stock <= COALESCE("lowStockAt", 5) THEN 1 ELSE 0 END`;
+  const [s1] = await Promise.all([
+    prisma.supplier.create({
+      data: {
+        name: "রহমান টেক্সটাইল",
+        phone: "01711000001",
+        address: "ইসলামপুর, ঢাকা",
+        note: "থ্রি-পিস ও শাড়ি",
+      },
+    }),
+    prisma.supplier.create({
+      data: { name: "নিউ মার্কেট জুয়েলারি", phone: "01811000002", address: "নিউ মার্কেট, ঢাকা" },
+    }),
+  ]);
+  const picks = await prisma.productVariant.findMany({
+    where: { isActive: true, costPrice: { not: null } },
+    orderBy: { stock: "asc" },
+    take: 3,
+    select: {
+      id: true,
+      sku: true,
+      label: true,
+      costPrice: true,
+      product: { select: { name: true } },
+    },
+  });
+  if (picks.length) {
+    const items = picks.map((v) => ({
+      variantId: v.id,
+      title: v.product.name,
+      label: v.label,
+      sku: v.sku,
+      quantity: 20,
+      unitCost: v.costPrice!,
+    }));
+    const subtotal = items.reduce((a, i) => a + Number(i.unitCost) * i.quantity, 0);
+    await prisma.purchase.create({
+      data: {
+        number: "PO-DEMO-0001",
+        supplierId: s1.id,
+        status: "ORDERED",
+        orderedAt: new Date(),
+        expectedAt: new Date(Date.now() + 3 * 864e5),
+        subtotal: subtotal.toFixed(2),
+        extraCost: "300.00",
+        total: (subtotal + 300).toFixed(2),
+        note: "কম স্টকের মাল",
+        items: { create: items },
+      },
+    });
+    await prisma.supplierPayment.create({
+      data: { supplierId: s1.id, amount: "2000.00", method: "BKASH", note: "অগ্রিম" },
+    });
+  }
+
+  if (await prisma.expense.count()) return;
+  const today = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const rent = await prisma.recurringExpense.create({
+    data: {
+      category: "RENT",
+      amount: "8000.00",
+      note: "দোকান ভাড়া",
+      dayOfMonth: 1,
+      startMonth: month,
+    },
+  });
+  await prisma.expense.createMany({
+    data: [
+      {
+        date: new Date(`${month}-01T00:00:00Z`),
+        category: "RENT",
+        amount: "8000.00",
+        note: "দোকান ভাড়া",
+        recurringId: rent.id,
+        period: month,
+      },
+      {
+        date: new Date(`${today}T00:00:00Z`),
+        category: "ADS",
+        amount: "1500.00",
+        note: "ফেসবুক বুস্ট",
+        campaign: "winter-sale",
+      },
+      {
+        date: new Date(`${today}T00:00:00Z`),
+        category: "PACKAGING",
+        amount: "600.00",
+        note: "পলিব্যাগ ও স্টিকার",
+      },
+    ],
+  });
+}
+
 async function main() {
   await seedUsers();
   await seedSettings();
@@ -218,6 +337,7 @@ async function main() {
   const n = await seedCatalog();
   // ডেমো পণ্যের সাইজ/কালার → অ্যাট্রিবিউট
   await syncLegacyVariants(prisma);
+  await seedBusiness();
   console.log(
     `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234) · কুপন EID10, WELCOME100`,
   );

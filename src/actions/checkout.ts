@@ -23,6 +23,7 @@ import { getIntegrations, isOnlinePaymentOn } from "@/lib/integrations";
 import { MAX_ADDRESSES } from "@/lib/addresses";
 import { readAttribution } from "@/lib/attribution";
 import { sendOrderEvent } from "@/lib/order-events";
+import { checkStockAlerts } from "@/lib/alerts";
 import { expireUnpaidOnline, startOnlinePayment } from "@/lib/payment/online";
 
 async function findCoupon(code: string) {
@@ -205,6 +206,8 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   if (user && data.saveAddress) await rememberAddress(user.id, data).catch(() => {});
   // বিজ্ঞাপন প্ল্যাটফর্মে Purchase/Lead — উত্তর পাঠানোর পরে, কাস্টমারকে অপেক্ষা করতে হয় না
   after(() => sendOrderEvent(orderId, "placed"));
+  // স্টক কম/শেষ হলে অ্যাডমিনকে জানানো
+  after(() => checkStockAlerts(lines.map((l) => l.variantId)));
 
   if (online) {
     // মালিককে খবর যায় টাকা আসার পর (confirmPayment) — না দিলে অর্ডার নিজে বাতিল হয়

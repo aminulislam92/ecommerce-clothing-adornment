@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export function SettingsTabs({ active }: { active: "shop" | "integrations" | "marketing" }) {
+export function SettingsTabs({
+  active,
+}: {
+  active: "shop" | "integrations" | "marketing" | "alerts";
+}) {
   const tabs = [
     { key: "shop", href: "/admin/settings", label: "দোকান" },
     { key: "integrations", href: "/admin/settings/integrations", label: "পেমেন্ট, কুরিয়ার, SMS" },
     { key: "marketing", href: "/admin/settings/marketing", label: "মার্কেটিং" },
+    { key: "alerts", href: "/admin/settings/alerts", label: "নোটিফিকেশন" },
   ] as const;
   return (
     <nav aria-label="সেটিংসের অংশ" className="mb-4 flex flex-wrap gap-2">

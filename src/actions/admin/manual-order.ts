@@ -14,6 +14,7 @@ import { validationError, type ActionResult } from "@/lib/action-result";
 import { DIVISIONS, findDistrict, zoneFor } from "@/data/bd-districts";
 import { manualOrderSchema, type ManualOrderInput } from "@/validations/manual-order";
 import { normalizePhone } from "@/validations/checkout";
+import { checkStockAlerts } from "@/lib/alerts";
 
 async function staff() {
   const user = await getCurrentUser();
@@ -211,6 +212,7 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Action
     return { ok: false, error: "অর্ডার সেভ করা যায়নি — আবার চেষ্টা করুন" };
   }
   updateTag("catalog");
+  await checkStockAlerts(lines.map((l) => l.variantId));
   if (data.confirm) {
     const o = await prisma.order.findUnique({ where: { id }, select: { orderNumber: true } });
     if (o)

@@ -81,6 +81,8 @@ model User {
   phone             String?   @unique
   emailVerified     DateTime?
   image             String?
+  // ঘণ্টা আইকন: এর পরের নোটিফিকেশনগুলো "না-পড়া"
+  alertsReadAt      DateTime?
   passwordHash      String?
   role              Role      @default(CUSTOMER)
   isBlocked         Boolean   @default(false)
@@ -243,6 +245,8 @@ model ProductVariant {
   barcode    String?
   stock      Int      @default(0)
   lowStockAt Int? // এর নিচে নামলে "কম স্টক" — খালি হলে দোকানের সাধারণ সীমা
+  // কোন সতর্কতা দেওয়া হয়েছে: ০ = না, ১ = কম, ২ = শেষ — স্টক বাড়লে আবার ০
+  stockAlert Int     @default(0)
   weight     Int? // গ্রাম — কুরিয়ারের জন্য
   image      String? // এই ভ্যারিয়েন্ট বাছাই করলে যে ছবি দেখাবে
   isActive   Boolean  @default(true)
@@ -857,4 +861,32 @@ model RecurringExpense {
   isActive   Boolean         @default(true)
   createdAt  DateTime        @default(now())
   expenses   Expense[]
+}
+
+// ---- অ্যাডমিনের নোটিফিকেশন (ঘণ্টা আইকন) ----
+enum AlertKind {
+  NEW_ORDER
+  ONLINE_PAYMENT
+  LOW_STOCK
+  OUT_OF_STOCK
+  COURIER_RETURN
+  STUCK_SHIPPED
+  INCOMPLETE
+  SUPPLIER_DUE
+  PURCHASE_DUE
+}
+
+model AdminAlert {
+  id         String    @id @default(cuid())
+  kind       AlertKind
+  title      String
+  body       String?
+  href       String?
+  // কারা দেখবে — যে অনুমতি থাকলে
+  permission String
+  // একই ঘটনায় দুবার নয় (যেমন order:<id>, low:<variantId>:<n>)
+  refKey     String    @unique
+  createdAt  DateTime  @default(now())
+
+  @@index([createdAt])
 }
