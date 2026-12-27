@@ -1,7 +1,9 @@
 name: Deploy to cPanel
 
-# develop → ডেমো সার্ভার, main → প্রোডাকশন
-# প্রতিটি GitHub Environment-এ (demo / production) এই secrets দিন:
+# develop → ডেমো সার্ভার (environment "demo")
+# main → প্রতিটি ক্লায়েন্টের সার্ভার — প্রতি ক্লায়েন্টের নিজের environment (যেমন "anayanest")
+# নতুন ক্লায়েন্ট: GitHub-এ তার নামে environment + secrets, তারপর নিচের CLIENTS তালিকায় নাম যোগ
+# প্রতিটি GitHub Environment-এ এই secrets দিন:
 #   SSH_HOST, SSH_USER, SSH_PORT (Namecheap: 21098), SSH_PRIVATE_KEY,
 #   APP_PATH (যেমন /home/user/demo-app), DATABASE_URL, AUTH_SECRET, SITE_URL (যেমন https://demo.aminsdev.com)
 on:
@@ -16,12 +18,34 @@ on:
 
 concurrency:
   group: deploy-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  # main-এ push করলে যেসব ক্লায়েন্টের সাইটে যাবে (GitHub environment-এর নাম, JSON তালিকা)
+  CLIENTS: '["anayanest"]'
 
 jobs:
-  deploy:
+  targets:
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'demo' }}
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - id: pick
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "list=$CLIENTS" >> "$GITHUB_OUTPUT"
+          else
+            echo 'list=["demo"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.list) }}
+    environment: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v5
 
@@ -50,6 +74,10 @@ jobs:
           # seed-কে এক ফাইলে বান্ডেল — সার্ভারে tsx/সোর্স কোড লাগবে না (sharp standalone-এই আছে)
           npx esbuild prisma/seed.ts --bundle --platform=node --format=esm --target=node22 \
             --outfile=.next/standalone/seed.mjs --external:sharp --external:pg-native \
+            "--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);"
+          # প্রোডাকশনের প্রথম অ্যাডমিন বানানোর স্ক্রিপ্ট (ডেমো ডাটা ছাড়া) — docs/deploy.md দেখুন
+          npx esbuild prisma/create-admin.ts --bundle --platform=node --format=esm --target=node22 \
+            --outfile=.next/standalone/create-admin.mjs --external:pg-native \
             "--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);"
 
       - name: Upload to server (rsync over SSH)
@@ -81,8 +109,8 @@ jobs:
             source "$HOME/nodevenv/${APP#$HOME/}/24/bin/activate"
             DATABASE_URL="${{ secrets.DATABASE_URL }}" npx -y prisma@7.10.1 migrate deploy
             mkdir -p tmp uploads
-            if [ "${{ inputs.seed }}" = "true" ] && [ "${{ github.ref_name }}" != "main" ]; then
+            if [ "${{ inputs.seed }}" = "true" ] && [ "${{ matrix.target }}" = "demo" ]; then
               DATABASE_URL="${{ secrets.DATABASE_URL }}" UPLOAD_DIR="$APP/uploads" node seed.mjs
             fi
             touch tmp/restart.txt
-            echo "✅ Deployed ${{ github.sha }}"
+            echo "✅ Deployed ${{ github.sha }} → ${{ matrix.target }}"
