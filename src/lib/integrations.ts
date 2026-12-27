@@ -27,6 +27,8 @@ export type Integrations = {
     notifyCustomerConfirmed: boolean;
     notifyCustomerShipped: boolean;
   };
+  // অনলাইন পেমেন্ট — কার্ড, বিকাশ, নগদ, রকেট, ব্যাংক
+  sslcommerz: { storeId: string; storePassword: string; live: boolean; enabled: boolean };
   defaultCourier: "steadfast" | "pathao";
 };
 
@@ -35,6 +37,7 @@ const SECRET_FIELDS = {
   steadfast: ["apiKey", "secretKey", "webhookToken"],
   pathao: ["clientSecret", "password", "webhookSecret"],
   sms: ["apiKey"],
+  sslcommerz: ["storePassword"],
 } as const;
 
 type Stored = Record<string, Record<string, unknown> | unknown>;
@@ -78,6 +81,15 @@ export async function getIntegrations(): Promise<Integrations> {
       notifyOwnerNewOrder: bool(smsGroup.notifyOwnerNewOrder, true),
       notifyCustomerConfirmed: bool(smsGroup.notifyCustomerConfirmed, true),
       notifyCustomerShipped: bool(smsGroup.notifyCustomerShipped, true),
+    },
+    sslcommerz: {
+      storeId: plain("sslcommerz", "storeId") || env.SSLCZ_STORE_ID || "",
+      storePassword: sec("sslcommerz", "storePassword") || env.SSLCZ_STORE_PASS || "",
+      live: bool(
+        (s.sslcommerz as Record<string, unknown>)?.live,
+        env.SSLCZ_IS_LIVE === "true",
+      ),
+      enabled: bool((s.sslcommerz as Record<string, unknown>)?.enabled, false),
     },
     defaultCourier: str(s.defaultCourier) === "pathao" ? "pathao" : "steadfast",
   };
@@ -124,3 +136,7 @@ export const isPathaoReady = (i: Integrations) =>
     i.pathao.storeId
   );
 export const isSmsReady = (i: Integrations) => i.sms.provider !== "none" && !!i.sms.apiKey;
+export const isSslczReady = (i: Integrations) =>
+  !!(i.sslcommerz.storeId && i.sslcommerz.storePassword);
+/** চেকআউটে অনলাইন পেমেন্ট দেখাবে কিনা */
+export const isOnlinePaymentOn = (i: Integrations) => isSslczReady(i) && i.sslcommerz.enabled;

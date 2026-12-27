@@ -10,8 +10,11 @@ import {
   saveIntegrations,
   isPathaoReady,
   isSmsReady,
+  isSslczReady,
   isSteadfastReady,
 } from "@/lib/integrations";
+import { createSession } from "@/lib/payment/sslcommerz";
+import { siteOrigin } from "@/lib/payment/online";
 import { steadfastBalance } from "@/lib/courier/steadfast";
 import { pathaoTest } from "@/lib/courier/pathao";
 import { sendSms, smsBalance } from "@/lib/sms";
@@ -48,6 +51,12 @@ const schema = z.object({
     notifyCustomerConfirmed: z.boolean(),
     notifyCustomerShipped: z.boolean(),
   }),
+  sslcommerz: z.object({
+    storeId: t(100),
+    storePassword: t(200),
+    live: z.boolean(),
+    enabled: z.boolean(),
+  }),
 });
 export type IntegrationsInput = z.input<typeof schema>;
 
@@ -66,13 +75,16 @@ export async function saveIntegrationSettings(input: IntegrationsInput): Promise
     steadfast: { ...d.steadfast, webhookToken: "" },
     pathao: d.pathao,
     sms: d.sms,
+    sslcommerz: d.sslcommerz,
   });
   refresh();
   return { ok: true, message: "সেভ হয়েছে" };
 }
 
 /** "কানেকশন পরীক্ষা" — চাবি ঠিক আছে কিনা */
-export async function testIntegration(kind: "steadfast" | "pathao" | "sms"): Promise<ActionResult> {
+export async function testIntegration(
+  kind: "steadfast" | "pathao" | "sms" | "sslcommerz",
+): Promise<ActionResult> {
   if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
   const i = await getIntegrations();
   let r: { ok: boolean; text: string };
@@ -84,7 +96,31 @@ export async function testIntegration(kind: "steadfast" | "pathao" | "sms"): Pro
     r = isPathaoReady(i)
       ? await pathaoTest(i.pathao)
       : { ok: false, text: "আগে সব ঘর পূরণ করে সেভ করুন" };
-  else
+  else if (kind === "sslcommerz") {
+    if (!isSslczReady(i)) r = { ok: false, text: "আগে Store ID ও Store Password সেভ করুন" };
+    else {
+      // ১০ টাকার একটা সেশন খুলে দেখা — কেউ পেমেন্ট না করলে কিছুই হয় না
+      const origin = await siteOrigin();
+      const s = await createSession(i.sslcommerz, {
+        tranId: `TEST-${Date.now()}`,
+        amount: 10,
+        successUrl: `${origin}/`,
+        failUrl: `${origin}/`,
+        cancelUrl: `${origin}/`,
+        ipnUrl: `${origin}/api/payment/sslcommerz/ipn`,
+        customer: { name: "Test", phone: "01700000000", address: "Test", city: "Dhaka" },
+        productName: "Connection test",
+        itemCount: 1,
+        orderId: "test",
+      });
+      r = s.ok
+        ? {
+            ok: true,
+            text: `সংযোগ ঠিক আছে (${i.sslcommerz.live ? "আসল" : "sandbox"} মোড)`,
+          }
+        : { ok: false, text: s.error };
+    }
+  } else
     r = isSmsReady(i)
       ? await smsBalance(i.sms)
       : { ok: false, text: "আগে প্রোভাইডার ও API Key সেভ করুন" };

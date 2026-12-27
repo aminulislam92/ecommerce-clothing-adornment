@@ -401,6 +401,18 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
               <li key={p.id} className="flex items-center gap-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{PAYMENT_LABEL[p.gateway]}</span>
+                  {p.status !== "PAID" ? (
+                    <span
+                      className={cn(
+                        "ml-2 rounded-full px-2 py-0.5 text-xs",
+                        p.status === "FAILED"
+                          ? "bg-rose-100 text-rose-900"
+                          : "bg-amber-100 text-amber-900",
+                      )}
+                    >
+                      {p.status === "FAILED" ? "ব্যর্থ" : "অপেক্ষায়"}
+                    </span>
+                  ) : null}
                   {!isGeneratedTranId(p.tranId) ? (
                     <span className="text-muted-foreground"> · TrxID {p.tranId}</span>
                   ) : null}
@@ -409,7 +421,14 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
                     {p.note ? ` · ${p.note}` : ""}
                   </span>
                 </span>
-                <span className="font-semibold tabular-nums">{formatBDT(p.amount)}</span>
+                <span
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    p.status !== "PAID" && "text-muted-foreground line-through",
+                  )}
+                >
+                  {formatBDT(p.amount)}
+                </span>
                 {p.createdById && can(user.role, "settings:manage") ? (
                   <RemovePaymentButton id={p.id} />
                 ) : null}

@@ -1,4 +1,4 @@
-import { updateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { NEXT_STATUS, RESTOCK_STATUSES, STATUS_LABEL } from "@/lib/order-status";
@@ -59,7 +59,7 @@ export async function transitionOrder(opts: {
       return { ok: false, error: "অর্ডারটি এর মধ্যে বদলে গেছে — পেজ রিফ্রেশ করুন" };
     throw e;
   }
-  if (restock) updateTag("catalog");
+  if (restock) refreshCatalog();
 
   if (!opts.silent) {
     const due = Math.max(0, Number(order.total) - Number(order.advancePaid));
@@ -82,4 +82,18 @@ export async function transitionOrder(opts: {
       });
   }
   return { ok: true };
+}
+
+/**
+ * স্টক বদলালে দোকানের ক্যাশ খালি — Server Action-এ সাথে সাথে (updateTag),
+ * webhook/route handler-এ পরের ভিজিটে (revalidateTag); পেজ রেন্ডারের সময় কোনোটাই চলে না, তখন ক্যাশ নিজের সময়ে বদলায়
+ */
+export function refreshCatalog() {
+  try {
+    updateTag("catalog");
+  } catch {
+    try {
+      revalidateTag("catalog", "max");
+    } catch {}
+  }
 }

@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Banknote, Lock } from "lucide-react";
+import { Banknote, CreditCard, Lock } from "lucide-react";
 import { placeOrder, previewCoupon, saveCheckoutDraft } from "@/actions/checkout";
 import { DISTRICTS, DIVISIONS, zoneFor } from "@/data/bd-districts";
 import { checkoutSchema, normalizePhone } from "@/validations/checkout";
@@ -41,11 +41,14 @@ export function CheckoutForm({
   lines,
   rates,
   defaults,
+  onlinePayment,
 }: {
   lines: Line[];
   rates: DeliveryRates;
   defaults: { name: string; phone: string };
+  onlinePayment: boolean;
 }) {
+  const [payment, setPayment] = useState<"COD" | "SSLCOMMERZ">("COD");
   const [district, setDistrict] = useState("");
   const [dhakaArea, setDhakaArea] = useState<"city" | "outskirts" | "">("");
   const [couponInput, setCouponInput] = useState("");
@@ -88,7 +91,7 @@ export function CheckoutForm({
       address: String(fd.get("address") ?? ""),
       note: String(fd.get("note") ?? ""),
       couponCode: coupon?.code ?? "",
-      paymentMethod: "COD" as const,
+      paymentMethod: onlinePayment ? payment : ("COD" as const),
     };
     const check = checkoutSchema.safeParse(input);
     if (!check.success) {
@@ -286,23 +289,30 @@ export function CheckoutForm({
 
         <section className="bg-background grid gap-3 rounded-2xl border p-4">
           <h2 className="font-display text-lg font-bold">পেমেন্ট</h2>
-          <label className="border-brand bg-brand/5 flex items-center gap-3 rounded-xl border p-3">
-            <input
-              type="radio"
-              name="paymentMethod"
-              value="COD"
-              defaultChecked
-              className="accent-brand"
+          <PayOption
+            checked={payment === "COD" || !onlinePayment}
+            onSelect={() => setPayment("COD")}
+            value="COD"
+            icon={<Banknote className="text-brand size-5" />}
+            title="ক্যাশ অন ডেলিভারি"
+            hint="পণ্য হাতে পেয়ে টাকা দিন"
+          />
+          {onlinePayment ? (
+            <PayOption
+              checked={payment === "SSLCOMMERZ"}
+              onSelect={() => setPayment("SSLCOMMERZ")}
+              value="SSLCOMMERZ"
+              icon={<CreditCard className="text-brand size-5" />}
+              title="অনলাইনে পেমেন্ট"
+              hint="বিকাশ, নগদ, রকেট, কার্ড বা ইন্টারনেট ব্যাংকিং — SSLCommerz-এর নিরাপদ পেজে"
             />
-            <Banknote className="text-brand size-5" />
-            <span className="text-sm">
-              <span className="font-medium">ক্যাশ অন ডেলিভারি</span>
-              <span className="text-muted-foreground block text-xs">পণ্য হাতে পেয়ে টাকা দিন</span>
-            </span>
-          </label>
-          <p className="text-muted-foreground flex items-center gap-2 text-xs">
-            <Lock className="size-3.5" /> অনলাইন পেমেন্ট (কার্ড/বিকাশ/নগদ) শীঘ্রই আসছে
-          </p>
+          ) : null}
+          {onlinePayment && payment === "SSLCOMMERZ" ? (
+            <p className="text-muted-foreground flex items-start gap-2 text-xs">
+              <Lock className="mt-0.5 size-3.5 shrink-0" /> নিচের বোতাম চাপলে পেমেন্ট পেজে যাবেন।
+              টাকা পরিশোধ হলেই অর্ডার কনফার্ম হবে।
+            </p>
+          ) : null}
         </section>
       </div>
 
@@ -409,12 +419,57 @@ export function CheckoutForm({
           disabled={pending}
           className="bg-brand text-brand-ink h-12 rounded-full font-semibold disabled:opacity-60"
         >
-          {pending ? "অর্ডার হচ্ছে..." : `অর্ডার কনফার্ম করুন · ${formatBDT(totals.total)}`}
+          {pending
+            ? onlinePayment && payment === "SSLCOMMERZ"
+              ? "পেমেন্ট পেজে যাচ্ছে..."
+              : "অর্ডার হচ্ছে..."
+            : onlinePayment && payment === "SSLCOMMERZ"
+              ? `পেমেন্ট করুন · ${formatBDT(totals.total)}`
+              : `অর্ডার কনফার্ম করুন · ${formatBDT(totals.total)}`}
         </button>
         <p className="text-muted-foreground text-center text-xs">
           অর্ডারের পর আমরা ফোন করে কনফার্ম করব
         </p>
       </aside>
     </form>
+  );
+}
+
+function PayOption({
+  checked,
+  onSelect,
+  value,
+  icon,
+  title,
+  hint,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  value: string;
+  icon: React.ReactNode;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-center gap-3 rounded-xl border p-3",
+        checked && "border-brand bg-brand/5",
+      )}
+    >
+      <input
+        type="radio"
+        name="paymentMethod"
+        value={value}
+        checked={checked}
+        onChange={onSelect}
+        className="accent-brand"
+      />
+      {icon}
+      <span className="text-sm">
+        <span className="font-medium">{title}</span>
+        <span className="text-muted-foreground block text-xs">{hint}</span>
+      </span>
+    </label>
   );
 }
