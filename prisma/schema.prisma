@@ -890,3 +890,16 @@ model AdminAlert {
 
   @@index([createdAt])
 }
+
+// ইমেইল পাঠানোর খাতা — কোড নিজে রাখা হয় না, শুধু কাকে কী উদ্দেশ্যে
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  purpose   String? // OTP_RESET | OTP_EMAIL | SECURITY | TEST
+  status    String // SENT | FAILED | LOGGED (SMTP নেই)
+  response  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

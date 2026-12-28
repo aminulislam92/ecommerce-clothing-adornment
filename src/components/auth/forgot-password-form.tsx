@@ -39,7 +39,7 @@ export function ForgotPasswordForm() {
           </p>
         ) : null}
         <Field
-          label="SMS-এ পাওয়া কোড"
+          label={(sent.via ?? reset.via) === "email" ? "ইমেইলে পাওয়া কোড" : "SMS-এ পাওয়া কোড"}
           name="code"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -74,11 +74,11 @@ export function ForgotPasswordForm() {
         </p>
       ) : null}
       <Field
-        label="অ্যাকাউন্টের মোবাইল নম্বর"
+        label="মোবাইল নম্বর বা ইমেইল"
         name="phone"
-        type="tel"
-        inputMode="tel"
-        placeholder="01XXXXXXXXX"
+        type="text"
+        autoComplete="username"
+        placeholder="01XXXXXXXXX বা you@email.com"
         defaultValue={sent.phone}
         required
       />

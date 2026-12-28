@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getIntegrations, isSmsReady } from "@/lib/integrations";
+import { getIntegrations, isEmailReady, isSmsReady } from "@/lib/integrations";
 import { isDemoLocked, ROLE_LABEL } from "@/lib/user-security";
 import type { ProfileView } from "@/components/profile-forms";
 
@@ -15,7 +15,14 @@ export async function profileView(userId: string, withRole: boolean): Promise<Pr
   const [u, integrations] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { name: true, email: true, phone: true, role: true, passwordChangedAt: true },
+      select: {
+        name: true,
+        email: true,
+        emailVerified: true,
+        phone: true,
+        role: true,
+        passwordChangedAt: true,
+      },
     }),
     getIntegrations(),
   ]);
@@ -25,6 +32,8 @@ export async function profileView(userId: string, withRole: boolean): Promise<Pr
     phone: u.phone ?? "",
     roleLabel: withRole ? ROLE_LABEL[u.role] : undefined,
     smsReady: isSmsReady(integrations),
+    emailReady: isEmailReady(integrations),
+    emailVerified: !!u.emailVerified,
     demoLocked: isDemoLocked(u),
     passwordChanged: u.passwordChangedAt ? dateFmt.format(u.passwordChangedAt) : null,
   };

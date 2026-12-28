@@ -7,6 +7,7 @@ import {
   getIntegrations,
   isPathaoReady,
   isSmsReady,
+  isEmailReady,
   isSslczReady,
   isSteadfastReady,
 } from "@/lib/integrations";
@@ -85,6 +86,16 @@ async function Content() {
             notifyCustomerConfirmed: i.sms.notifyCustomerConfirmed,
             notifyCustomerShipped: i.sms.notifyCustomerShipped,
             ready: isSmsReady(i),
+          },
+          email: {
+            host: i.email.host,
+            port: i.email.port,
+            secure: i.email.secure,
+            user: i.email.user,
+            passwordMask: maskSecret(i.email.password),
+            fromEmail: i.email.fromEmail,
+            fromName: i.email.fromName,
+            ready: isEmailReady(i),
           },
           sslcommerz: {
             storeId: i.sslcommerz.storeId,

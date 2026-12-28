@@ -10,8 +10,9 @@ import { getCurrentUser } from "@/lib/dal";
 import { peekRateLimit, rateLimit } from "@/lib/rate-limit";
 import { BD_PHONE_REGEX } from "@/lib/format";
 import { sendSms } from "@/lib/sms";
+import { otpEmail, sendEmail } from "@/lib/email";
 import { getSite } from "@/lib/catalog";
-import { getIntegrations, isSmsReady } from "@/lib/integrations";
+import { getIntegrations, isEmailReady, isSmsReady } from "@/lib/integrations";
 import { isPhoneBlocked } from "@/lib/customers";
 import { normalizePhone } from "@/validations/checkout";
 import { audit, isDemoLocked, newSessionKey } from "@/lib/user-security";
@@ -31,7 +32,15 @@ async function me() {
   if (!u) return null;
   const full = await prisma.user.findUnique({
     where: { id: u.id },
-    select: { id: true, name: true, email: true, phone: true, role: true, passwordHash: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      emailVerified: true,
+      phone: true,
+      role: true,
+      passwordHash: true,
+    },
   });
   return full;
 }
@@ -45,14 +54,63 @@ async function passwordOk(hash: string | null, password: string, userId: string)
   return good;
 }
 
-async function securitySms(phone: string | null, text: string) {
-  if (!phone) return;
+/** নিরাপত্তার খবর — নম্বরে SMS, আর যাচাই করা ইমেইল থাকলে সেখানেও */
+async function securityNotice(
+  to: { phone: string | null; email?: string | null; emailVerified?: Date | null },
+  text: string,
+) {
   const site = await getSite();
-  await sendSms({
-    to: phone,
-    message: `${site.name}: ${text} আপনি না করে থাকলে এখনই দোকানে যোগাযোগ করুন।`,
-    purpose: "SECURITY",
-  }).catch(() => {});
+  const full = `${text} আপনি না করে থাকলে এখনই দোকানে যোগাযোগ করুন।`;
+  if (to.phone)
+    await sendSms({ to: to.phone, message: `${site.name}: ${full}`, purpose: "SECURITY" }).catch(
+      () => {},
+    );
+  if (to.email && to.emailVerified)
+    await sendEmail({
+      to: to.email,
+      subject: `${site.name}: অ্যাকাউন্টের নিরাপত্তা`,
+      text: full,
+      purpose: "SECURITY",
+    }).catch(() => {});
+}
+
+const emailCodeHash = (userId: string, email: string, code: string) =>
+  createHash("sha256")
+    .update(`${process.env.AUTH_SECRET}:email:${userId}:${email}:${code}`)
+    .digest("hex");
+
+/** নতুন বা এখনকার ইমেইলে যাচাইয়ের কোড */
+async function sendEmailCode(userId: string, email: string) {
+  const code = String(randomInt(100000, 1000000));
+  await prisma.$transaction([
+    prisma.passwordResetOtp.updateMany({
+      where: { userId, purpose: "email", usedAt: null },
+      data: { usedAt: new Date() },
+    }),
+    prisma.passwordResetOtp.create({
+      data: {
+        userId,
+        purpose: "email",
+        target: email,
+        codeHash: emailCodeHash(userId, email, code),
+        expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000),
+      },
+    }),
+  ]);
+  const site = await getSite();
+  const r = await sendEmail({
+    to: email,
+    subject: `${site.name}: ইমেইল যাচাইয়ের কোড ${code}`,
+    ...otpEmail({
+      shop: site.name,
+      title: "ইমেইল যাচাইয়ের কোড",
+      code,
+      minutes: OTP_MINUTES,
+      note: "আপনি এই অ্যাকাউন্টে ইমেইল যোগ না করে থাকলে এই ইমেইল উপেক্ষা করুন।",
+    }),
+    purpose: "OTP_EMAIL",
+  });
+  return r.ok;
 }
 
 // ───────── নাম ও ইমেইল ─────────
@@ -68,7 +126,9 @@ const profileSchema = z.object({
   currentPassword: z.string().max(100).optional().default(""),
 });
 
-export async function updateProfile(input: unknown): Promise<ActionResult> {
+export async function updateProfile(
+  input: unknown,
+): Promise<ActionResult<{ step: "email-code"; email: string }>> {
   const user = await me();
   if (!user) return fail("আগে লগইন করুন");
   const parsed = profileSchema.safeParse(input);
@@ -88,10 +148,29 @@ export async function updateProfile(input: unknown): Promise<ActionResult> {
       return fail("এই ইমেইল অন্য একটি অ্যাকাউন্টে আছে", "email");
   }
 
+  // নতুন ইমেইল আর ইমেইল পাঠানো চালু থাকলে — আগে কোড, মিললে তবেই ইমেইল বসবে
+  if (emailChanged && email && isEmailReady(await getIntegrations())) {
+    if (!rateLimit(`email-otp:${user.id}`, 3, 60 * 60 * 1000).ok)
+      return fail("অনেকবার কোড চাওয়া হয়েছে — এক ঘণ্টা পরে আবার চেষ্টা করুন");
+    if (name !== user.name)
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: user.id }, data: { name } });
+        await audit(tx, user.id, user.id, "PROFILE", `${user.name ?? "—"} → ${name}`);
+      });
+    if (!(await sendEmailCode(user.id, email)))
+      return fail("ইমেইল পাঠানো যায়নি — কিছুক্ষণ পরে আবার চেষ্টা করুন");
+    return {
+      ok: true,
+      message: `${email}-এ ৬ অঙ্কের কোড পাঠানো হয়েছে — কোড দিলে ইমেইল বদলাবে`,
+      data: { step: "email-code", email },
+    };
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: user.id },
-      data: { name, ...(emailChanged ? { email: email || null } : {}) },
+      // ইমেইল পাঠানো চালু না থাকলে যাচাই ছাড়াই বসে (যাচাই হয়নি বলে চিহ্নিত)
+      data: { name, ...(emailChanged ? { email: email || null, emailVerified: null } : {}) },
     });
     if (name !== user.name)
       await audit(tx, user.id, user.id, "PROFILE", `${user.name ?? "—"} → ${name}`);
@@ -100,6 +179,68 @@ export async function updateProfile(input: unknown): Promise<ActionResult> {
   });
   refresh();
   return { ok: true, message: "প্রোফাইল সেভ হয়েছে" };
+}
+
+/** এখনকার ইমেইল যাচাই — কোড পাঠানো */
+export async function requestEmailVerify(): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return fail("আগে লগইন করুন");
+  if (!user.email) return fail("আগে ইমেইল যোগ করুন");
+  if (user.emailVerified) return { ok: true, message: "ইমেইল আগেই যাচাই করা" };
+  if (!isEmailReady(await getIntegrations())) return fail("এখন ইমেইল পাঠানো চালু নেই");
+  if (!rateLimit(`email-otp:${user.id}`, 3, 60 * 60 * 1000).ok)
+    return fail("অনেকবার কোড চাওয়া হয়েছে — এক ঘণ্টা পরে আবার চেষ্টা করুন");
+  if (!(await sendEmailCode(user.id, user.email)))
+    return fail("ইমেইল পাঠানো যায়নি — কিছুক্ষণ পরে আবার চেষ্টা করুন");
+  return { ok: true, message: `${user.email}-এ ৬ অঙ্কের কোড পাঠানো হয়েছে` };
+}
+
+/** ইমেইলের কোড মিলিয়ে ইমেইল বসানো/যাচাই */
+export async function confirmEmailCode(input: { code: string }): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return fail("আগে লগইন করুন");
+  const code = String(input.code ?? "")
+    .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+    .replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) return fail("৬ অঙ্কের কোড লিখুন", "code");
+  if (!rateLimit(`email-verify:${user.id}`, 15, 15 * 60 * 1000).ok)
+    return fail("অনেকবার ভুল হয়েছে — কিছুক্ষণ পরে চেষ্টা করুন");
+
+  const otp = await prisma.passwordResetOtp.findFirst({
+    where: { userId: user.id, purpose: "email", usedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!otp?.target || otp.attempts >= MAX_ATTEMPTS) return fail("কোডের মেয়াদ শেষ — আবার কোড নিন");
+  if (otp.codeHash !== emailCodeHash(user.id, otp.target, code)) {
+    await prisma.passwordResetOtp.update({
+      where: { id: otp.id },
+      data: { attempts: { increment: 1 } },
+    });
+    const left = MAX_ATTEMPTS - otp.attempts - 1;
+    return fail(
+      left > 0 ? `কোড মেলেনি (আর ${left} বার চেষ্টা করা যাবে)` : "কোড বাতিল — আবার কোড নিন",
+      "code",
+    );
+  }
+  const email = otp.target;
+  if (await prisma.user.findFirst({ where: { email, id: { not: user.id } } }))
+    return fail("এই ইমেইল এর মধ্যে অন্য একটি অ্যাকাউন্টে যোগ হয়েছে");
+  const changed = email !== user.email;
+  await prisma.$transaction(async (tx) => {
+    await tx.passwordResetOtp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+    await tx.user.update({ where: { id: user.id }, data: { email, emailVerified: new Date() } });
+    await audit(
+      tx,
+      user.id,
+      user.id,
+      "EMAIL",
+      changed ? `${user.email ?? "—"} → ${email} (কোড দিয়ে যাচাই)` : `${email} যাচাই করা হলো`,
+    );
+  });
+  // আগের যাচাই করা ইমেইল আর নম্বরে খবর
+  if (changed) await securityNotice(user, `আপনার অ্যাকাউন্টের ইমেইল বদলে ${email} করা হয়েছে।`);
+  refresh();
+  return { ok: true, message: changed ? "ইমেইল বদলেছে ও যাচাই হয়েছে" : "ইমেইল যাচাই হয়েছে" };
 }
 
 // ───────── পাসওয়ার্ড ─────────
@@ -141,7 +282,7 @@ export async function changePassword(input: unknown): Promise<ActionResult> {
   });
   // এই ডিভাইস লগইন থাকে, বাকি সব ডিভাইস লগআউট
   await unstable_update({ user: { sk } } as never);
-  await securitySms(user.phone, "আপনার অ্যাকাউন্টের পাসওয়ার্ড বদলানো হয়েছে।");
+  await securityNotice(user, "আপনার অ্যাকাউন্টের পাসওয়ার্ড বদলানো হয়েছে।");
   // refresh() নয়: একই রিকোয়েস্টে auth() পুরনো কুকি পড়ে ইউজারকে লগআউট দেখাত
   return { ok: true, message: "পাসওয়ার্ড বদলেছে — অন্য সব ডিভাইস থেকে লগআউট হয়েছে" };
 }
@@ -248,7 +389,7 @@ export async function confirmPhoneChange(input: { code: string }): Promise<Phone
     await audit(tx, user.id, user.id, "PHONE", `${user.phone ?? "—"} → ${phone}`);
   });
   await unstable_update({ user: { sk, phone } } as never);
-  await securitySms(user.phone, `আপনার অ্যাকাউন্টের মোবাইল নম্বর বদলে ${phone} করা হয়েছে।`);
+  await securityNotice(user, `আপনার অ্যাকাউন্টের মোবাইল নম্বর বদলে ${phone} করা হয়েছে।`);
   // refresh() নয় — কারণ ওপরে changePassword-এ লেখা
   return { ok: true, step: "done", message: "মোবাইল নম্বর বদলেছে — এখন থেকে নতুন নম্বরে লগইন করবেন" };
 }

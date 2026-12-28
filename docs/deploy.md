@@ -55,7 +55,16 @@ cPanel → **Setup Node.js App** → **Create Application**:
 
 তৈরির পর পেজের উপরে virtualenv activate কমান্ড দেখাবে — সেখান থেকে পাথটি নোট করুন (deploy.yml-এ লাগে)।
 
-### ১.৪ SSH
+### ১.৪ ইমেইল (SMTP) — Email OTP-র জন্য
+1. cPanel → **Email Accounts** → একটা মেইলবক্স (যেমন `no-reply@yourshop.com`) + শক্ত পাসওয়ার্ড।
+2. ওই মেইলবক্সের **Connect Devices** → Outgoing Server (যেমন `mail.yourshop.com`), SMTP Port `465`।
+3. cPanel → **Email Deliverability** → SPF আর DKIM "Valid" না হলে **Repair** — না হলে কোড স্প্যামে যাবে।
+4. সাইটের অ্যাডমিন → সেটিংস → ইন্টিগ্রেশন → **ইমেইল (SMTP)**: সার্ভার, পোর্ট ৪৬৫ (SSL চালু), ইউজারনেম = পুরো ইমেইল, পাসওয়ার্ড, "যে ইমেইল থেকে যাবে" = একই ইমেইল → সেভ → **কানেকশন পরীক্ষা** → **টেস্ট ইমেইল**।
+5. Namecheap শেয়ার্ড হোস্টিংয়ে ঘণ্টায় ইমেইলের সীমা আছে (প্ল্যানভেদে ৫০–২০০/ডোমেইন) — OTP-র জন্য যথেষ্ট; বেশি লাগলে Brevo/Resend-এর SMTP দিন।
+
+SMTP সেট না করলে সব আগের মতো চলে: পাসওয়ার্ড রিসেট শুধু SMS-এ, ইমেইল বদল যাচাই ছাড়া।
+
+### ১.৫ SSH
 1. নিজের কম্পিউটারে key তৈরি: `ssh-keygen -t ed25519 -C "github-deploy" -f deploy_key` (পাসফ্রেজ খালি)।
 2. cPanel → **SSH Access** → **Manage SSH Keys** → **Import Key** → `deploy_key.pub` → **Authorize**।
 3. পরীক্ষা: `ssh -p 21098 -i deploy_key <cpanel_user>@<server_host>`

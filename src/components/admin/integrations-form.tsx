@@ -6,6 +6,7 @@ import { Copy, PlugZap } from "lucide-react";
 import {
   saveIntegrationSettings,
   sendTestSms,
+  sendTestEmail,
   testIntegration,
   type IntegrationsInput,
 } from "@/actions/admin/integrations";
@@ -43,6 +44,16 @@ export type IntegrationsView = {
     notifyOwnerNewOrder: boolean;
     notifyCustomerConfirmed: boolean;
     notifyCustomerShipped: boolean;
+    ready: boolean;
+  };
+  email: {
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string;
+    passwordMask: string;
+    fromEmail: string;
+    fromName: string;
     ready: boolean;
   };
   sslcommerz: {
@@ -188,6 +199,15 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
       notifyCustomerConfirmed: view.sms.notifyCustomerConfirmed,
       notifyCustomerShipped: view.sms.notifyCustomerShipped,
     },
+    email: {
+      host: view.email.host,
+      port: view.email.port,
+      secure: view.email.secure,
+      user: view.email.user,
+      password: "",
+      fromEmail: view.email.fromEmail,
+      fromName: view.email.fromName,
+    },
     sslcommerz: {
       storeId: view.sslcommerz.storeId,
       storePassword: "",
@@ -197,8 +217,9 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
   });
   const [errors, setErrors] = useState<Errors>({});
   const [testPhone, setTestPhone] = useState("");
+  const [testEmail, setTestEmail] = useState("");
   const [pending, start] = useTransition();
-  const set = <K extends "steadfast" | "pathao" | "sms" | "sslcommerz">(
+  const set = <K extends "steadfast" | "pathao" | "sms" | "sslcommerz" | "email">(
     k: K,
     patch: Partial<IntegrationsInput[K]>,
   ) => setV((x) => ({ ...x, [k]: { ...x[k], ...patch } }));
@@ -232,6 +253,7 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
               steadfast: { apiKey: "", secretKey: "" },
               pathao: { ...x.pathao, clientSecret: "", password: "", webhookSecret: "" },
               sms: { ...x.sms, apiKey: "" },
+              email: { ...x.email, password: "" },
               sslcommerz: { ...x.sslcommerz, storePassword: "" },
             }));
           }
@@ -496,6 +518,116 @@ export function IntegrationsForm({ view }: { view: IntegrationsView }) {
             টেস্ট SMS
           </button>
         </div>
+      </SettingsCard>
+
+      <SettingsCard
+        title="ইমেইল (SMTP)"
+        ready={view.email.ready}
+        hint="কাস্টমার ইমেইলে পাসওয়ার্ড রিসেট ও যাচাইয়ের কোড পাবেন। cPanel-এর ইমেইল, Brevo বা Resend — যেকোনোটার SMTP দিন।"
+        onTest={() => run(() => testIntegration("email"))}
+      >
+        <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
+          <div className="grid gap-2">
+            <Label htmlFor="em-host">SMTP সার্ভার</Label>
+            <Input
+              id="em-host"
+              placeholder="mail.yourshop.com"
+              value={v.email.host}
+              onChange={(e) => set("email", { host: e.target.value })}
+              className="h-10 font-mono"
+              aria-invalid={!!errors["host"]}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="em-port">পোর্ট</Label>
+            <Input
+              id="em-port"
+              inputMode="numeric"
+              value={String(v.email.port ?? "")}
+              onChange={(e) => {
+                const port = e.target.value;
+                // ৪৬৫ = SSL, ৫৮৭ = STARTTLS — পোর্ট বদলালে নিজে থেকে মেলানো
+                set("email", {
+                  port,
+                  ...(port === "465" ? { secure: true } : port === "587" ? { secure: false } : {}),
+                } as never);
+              }}
+              className="h-10"
+              aria-invalid={!!errors["port"]}
+            />
+          </div>
+        </div>
+        <Toggle
+          label="SSL (পোর্ট ৪৬৫ হলে চালু, ৫৮৭ হলে বন্ধ)"
+          checked={v.email.secure}
+          onChange={(x) => set("email", { secure: x })}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="em-user">ইউজারনেম</Label>
+            <Input
+              id="em-user"
+              autoComplete="off"
+              placeholder="info@yourshop.com"
+              value={v.email.user}
+              onChange={(e) => set("email", { user: e.target.value })}
+              className="h-10"
+            />
+          </div>
+          <Secret
+            id="em-pass"
+            label="পাসওয়ার্ড"
+            mask={view.email.passwordMask}
+            value={v.email.password}
+            onChange={(x) => set("email", { password: x })}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="em-from">যে ইমেইল থেকে যাবে</Label>
+            <Input
+              id="em-from"
+              type="email"
+              placeholder="no-reply@yourshop.com"
+              value={v.email.fromEmail}
+              onChange={(e) => set("email", { fromEmail: e.target.value })}
+              className="h-10"
+              aria-invalid={!!errors["fromEmail"]}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="em-name">পাঠানোর নাম</Label>
+            <Input
+              id="em-name"
+              placeholder="দোকানের নাম"
+              value={v.email.fromName}
+              onChange={(e) => set("email", { fromName: e.target.value })}
+              className="h-10"
+            />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Input
+            aria-label="পরীক্ষার ইমেইল"
+            type="email"
+            placeholder="পরীক্ষার জন্য ইমেইল"
+            value={testEmail}
+            onChange={(e) => setTestEmail(e.target.value)}
+            className="h-10"
+          />
+          <button
+            type="button"
+            disabled={pending || !testEmail}
+            onClick={() => run(() => sendTestEmail(testEmail))}
+            className="h-10 shrink-0 rounded-lg border px-3 text-sm font-medium disabled:opacity-50"
+          >
+            টেস্ট ইমেইল
+          </button>
+        </div>
+        <p className="text-muted-foreground text-xs">
+          cPanel: Email Accounts → Connect Devices-এ SMTP সার্ভার আর পোর্ট দেখা যায়। স্প্যামে না যেতে
+          cPanel-এর Email Deliverability-তে SPF ও DKIM ঠিক আছে কিনা দেখে নিন।
+        </p>
       </SettingsCard>
 
       {Object.keys(errors).length ? (

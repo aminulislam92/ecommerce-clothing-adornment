@@ -9,7 +9,7 @@ export default function ForgotPasswordPage() {
     <Card>
       <CardHeader>
         <CardTitle className="text-xl">পাসওয়ার্ড ভুলে গেছেন?</CardTitle>
-        <CardDescription>মোবাইল নম্বরে কোড পাঠিয়ে নতুন পাসওয়ার্ড দিন</CardDescription>
+        <CardDescription>মোবাইলে SMS বা ইমেইলে কোড পাঠিয়ে নতুন পাসওয়ার্ড দিন</CardDescription>
       </CardHeader>
       <CardContent>
         <ForgotPasswordForm />
