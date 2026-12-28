@@ -20,6 +20,7 @@ export type ProfitSummary = {
   noCostUnits: number;
   grossProfit: number;
   returnCharges: number; // কুরিয়ার ফেরতের চার্জ + কাস্টমারের ফেরত আনার খরচ
+  courierFees: number; // কুরিয়ার টাকা দেওয়ার সময় কাটা ডেলিভারি + COD চার্জ (ফেরত চার্জ ওপরে আলাদা)
   damagedStock: number; // নষ্ট/হারানো মাল (এখনকার কেনা দামে)
   expenses: { category: string; amount: number }[];
   expenseTotal: number;
@@ -31,48 +32,61 @@ const num = (v: Prisma.Decimal | number | bigint | null | undefined) => Number(v
 export async function profitSummary(month: string): Promise<ProfitSummary> {
   const { from, to, dayStart, dayEnd } = monthRange(month);
   await applyRecurringExpenses();
-  const [sales, items, refunds, restocked, courierReturns, retShipping, damaged, expenses] =
-    await Promise.all([
-      prisma.order.aggregate({
-        where: { status: "DELIVERED", deliveredAt: { gte: from, lt: to } },
-        _count: { _all: true },
-        _sum: { subtotal: true, discount: true, deliveryCharge: true },
-      }),
-      prisma.$queryRaw<{ cogs: number; nocost: number; nocostunits: bigint }[]>`
+  const [
+    sales,
+    items,
+    refunds,
+    restocked,
+    courierReturns,
+    retShipping,
+    damaged,
+    expenses,
+    settled,
+  ] = await Promise.all([
+    prisma.order.aggregate({
+      where: { status: "DELIVERED", deliveredAt: { gte: from, lt: to } },
+      _count: { _all: true },
+      _sum: { subtotal: true, discount: true, deliveryCharge: true },
+    }),
+    prisma.$queryRaw<{ cogs: number; nocost: number; nocostunits: bigint }[]>`
         SELECT COALESCE(SUM(i."unitCost" * i.quantity) FILTER (WHERE i."unitCost" IS NOT NULL), 0)::float AS cogs,
                COALESCE(SUM(i."unitPrice" * i.quantity) FILTER (WHERE i."unitCost" IS NULL), 0)::float AS nocost,
                COALESCE(SUM(i.quantity) FILTER (WHERE i."unitCost" IS NULL), 0)::bigint AS nocostunits
         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
         WHERE o.status = 'DELIVERED' AND o."deliveredAt" >= ${from} AND o."deliveredAt" < ${to}`,
-      prisma.orderReturn.aggregate({
-        where: { refundedAt: { gte: from, lt: to }, status: { not: "CANCELLED" } },
-        _sum: { refundAmount: true },
-      }),
-      prisma.$queryRaw<{ cost: number }[]>`
+    prisma.orderReturn.aggregate({
+      where: { refundedAt: { gte: from, lt: to }, status: { not: "CANCELLED" } },
+      _sum: { refundAmount: true },
+    }),
+    prisma.$queryRaw<{ cost: number }[]>`
         SELECT COALESCE(SUM(oi."unitCost" * ri.quantity), 0)::float AS cost
         FROM "OrderReturnItem" ri
         JOIN "OrderReturn" r ON r.id = ri."returnId"
         JOIN "OrderItem" oi ON oi.id = ri."orderItemId"
         WHERE ri.condition = 'RESELLABLE' AND r."receivedAt" >= ${from} AND r."receivedAt" < ${to}`,
-      prisma.order.aggregate({
-        where: { status: "RETURNED", returnedAt: { gte: from, lt: to } },
-        _sum: { returnCharge: true },
-      }),
-      prisma.orderReturn.aggregate({
-        where: { createdAt: { gte: from, lt: to }, status: { not: "CANCELLED" } },
-        _sum: { shippingCost: true },
-      }),
-      prisma.$queryRaw<{ cost: number }[]>`
+    prisma.order.aggregate({
+      where: { status: "RETURNED", returnedAt: { gte: from, lt: to } },
+      _sum: { returnCharge: true },
+    }),
+    prisma.orderReturn.aggregate({
+      where: { createdAt: { gte: from, lt: to }, status: { not: "CANCELLED" } },
+      _sum: { shippingCost: true },
+    }),
+    prisma.$queryRaw<{ cost: number }[]>`
         SELECT COALESCE(SUM(-m.change * COALESCE(v."costPrice", 0)), 0)::float AS cost
         FROM "StockMovement" m JOIN "ProductVariant" v ON v.id = m."variantId"
         WHERE m.reason IN ('DAMAGE', 'LOSS') AND m.change < 0
           AND m."createdAt" >= ${from} AND m."createdAt" < ${to}`,
-      prisma.expense.groupBy({
-        by: ["category"],
-        where: { date: { gte: dayStart, lt: dayEnd } },
-        _sum: { amount: true },
-      }),
-    ]);
+    prisma.expense.groupBy({
+      by: ["category"],
+      where: { date: { gte: dayStart, lt: dayEnd } },
+      _sum: { amount: true },
+    }),
+    prisma.courierSettlement.aggregate({
+      where: { date: { gte: dayStart, lt: dayEnd } },
+      _sum: { deliveryFee: true, codFee: true },
+    }),
+  ]);
 
   const productSales = num(sales._sum.subtotal);
   const discount = num(sales._sum.discount);
@@ -84,6 +98,7 @@ export async function profitSummary(month: string): Promise<ProfitSummary> {
   const grossProfit = revenue - refundTotal - (cogs - restockedCost);
   const returnCharges = num(courierReturns._sum.returnCharge) + num(retShipping._sum.shippingCost);
   const damagedStock = damaged[0]?.cost ?? 0;
+  const courierFees = num(settled._sum.deliveryFee) + num(settled._sum.codFee);
   const ex = expenses
     .map((e) => ({ category: e.category as string, amount: num(e._sum.amount) }))
     .filter((e) => e.amount > 0)
@@ -102,10 +117,11 @@ export async function profitSummary(month: string): Promise<ProfitSummary> {
     noCostUnits: Number(items[0]?.nocostunits ?? 0),
     grossProfit,
     returnCharges,
+    courierFees,
     damagedStock,
     expenses: ex,
     expenseTotal,
-    netProfit: grossProfit - returnCharges - damagedStock - expenseTotal,
+    netProfit: grossProfit - returnCharges - courierFees - damagedStock - expenseTotal,
   };
 }
 

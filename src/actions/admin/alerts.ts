@@ -76,6 +76,22 @@ const settingsSchema = z.object({
     .int("পূর্ণ সংখ্যা")
     .min(1, "১ থেকে ১০০")
     .max(100, "১ থেকে ১০০"),
+  courierDueDays: z.coerce
+    .number()
+    .int("পূর্ণ সংখ্যা")
+    .min(1, "১ থেকে ৬০ দিন")
+    .max(60, "১ থেকে ৬০ দিন"),
+  courierDueAmount: z.coerce
+    .number()
+    .int("পূর্ণ সংখ্যা")
+    .min(1000, "৳১,০০০ থেকে ৳১,০০,০০,০০০")
+    .max(10_000_000, "৳১,০০০ থেকে ৳১,০০,০০,০০০"),
+  returnStuckDays: z.coerce
+    .number()
+    .int("পূর্ণ সংখ্যা")
+    .min(2, "২ থেকে ৬০ দিন")
+    .max(60, "২ থেকে ৬০ দিন"),
+  returnRate: z.coerce.number().int("পূর্ণ সংখ্যা").min(5, "৫% থেকে ৯০%").max(90, "৫% থেকে ৯০%"),
 });
 
 export async function saveAlertSettingsAction(input: unknown): Promise<ActionResult> {

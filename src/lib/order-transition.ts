@@ -44,6 +44,9 @@ export async function transitionOrder(opts: {
           // লাভ-ক্ষতিতে কোন মাসের হিসাব
           ...(opts.next === "DELIVERED" ? { deliveredAt: new Date() } : {}),
           ...(opts.next === "RETURNED" ? { returnedAt: new Date() } : {}),
+          // কুরিয়ারে কতদিন / ফেরত কতদিন ধরে আসছে
+          ...(opts.next === "SHIPPED" ? { shippedAt: new Date() } : {}),
+          ...(opts.next === "RETURN_PENDING" ? { returningAt: new Date() } : {}),
           ...(opts.next === "DELIVERED" && order.paymentMethod === "COD"
             ? { paymentStatus: "PAID" }
             : {}),

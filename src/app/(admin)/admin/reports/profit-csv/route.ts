@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
     ["ফেরত এসে স্টকে ওঠা মাল", s.restockedCost],
     ["মোট লাভ", s.grossProfit],
     ["ফেরতের চার্জ", -s.returnCharges],
+    ["কুরিয়ারের চার্জ", -s.courierFees],
     ["নষ্ট/হারানো মাল", -s.damagedStock],
     ...s.expenses.map((e) => [
       `খরচ: ${EXPENSE_CATEGORY_LABEL[e.category as keyof typeof EXPENSE_CATEGORY_LABEL] ?? e.category}`,
