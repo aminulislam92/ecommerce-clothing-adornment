@@ -239,3 +239,9 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `ProductVariant.stockAlert` (০ = না, ১ = কম, ২ = শেষ) — শর্তসহ আপডেটে একবারই জানায়, স্টক বাড়লে ০; চালুর সময় এখনকার অবস্থা বসানো, তাই পুরনো কম স্টকের জন্য একসাথে অনেক নোটিফিকেশন নয়
 - সেটিংস `Setting["alerts"]`: কোনগুলো মালিকের SMS-এ, রাতের সারাংশ, কুরিয়ারে আটকের দিন (২–৩০), অসম্পূর্ণের সীমা
 - কোথা থেকে আসে: নতুন অর্ডার (`notifyOwnerNewOrder`), অনলাইন পেমেন্ট (`confirmOnlinePayment`), কুরিয়ার ফেরত (`transitionOrder` → RETURN_PENDING), স্টক (চেকআউট/হাতের অর্ডারের পরে আর ক্রন), বাকিগুলো ক্রন (`scanAlerts`); কুরিয়ারে আটকে — দিনে একটা (কতগুলো), অসম্পূর্ণ — দিনে একটা, সাপ্লায়ারের বাকি — সপ্তাহে একটা, রাতের সারাংশ — রাত ৯টার পরে দিনে একবার (SmsLog `DAILY_SUMMARY`)
+
+### migration — `20261228030000_email_log`
+- `EmailLog` (to, subject — ৬ অঙ্কের কোড `******` করে, purpose: OTP_RESET / OTP_EMAIL / SECURITY / TEST, status SENT/FAILED/LOGGED, response)
+- SMTP সেটিংস `Setting["integrations"].email` (host, port, secure, user, password — এনক্রিপ্ট, fromEmail, fromName); `.env` এ `SMTP_*` দিলে সেটিংস খালি থাকলে সেগুলো
+- `PasswordResetOtp` আগের টেবিলই: purpose `reset` (target = `email:<ইমেইল>` হলে ইমেইলের কোড, null হলে SMS), `phone`, নতুন `email` (target = যে ইমেইল যাচাই হচ্ছে)
+- `User.emailVerified` — কোড মিললে বসে; SMTP ছাড়া ইমেইল বদলালে null

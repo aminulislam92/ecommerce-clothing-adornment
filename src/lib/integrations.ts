@@ -27,6 +27,16 @@ export type Integrations = {
     notifyCustomerConfirmed: boolean;
     notifyCustomerShipped: boolean;
   };
+  // ইমেইল (SMTP) — OTP ও নিরাপত্তার খবর। cPanel-এর মেইল, Brevo, Resend — যেকোনোটা
+  email: {
+    host: string;
+    port: number;
+    secure: boolean; // 465 হলে true, 587 হলে false (STARTTLS)
+    user: string;
+    password: string;
+    fromEmail: string;
+    fromName: string;
+  };
   // অনলাইন পেমেন্ট — কার্ড, বিকাশ, নগদ, রকেট, ব্যাংক
   sslcommerz: { storeId: string; storePassword: string; live: boolean; enabled: boolean };
   defaultCourier: "steadfast" | "pathao";
@@ -37,6 +47,7 @@ const SECRET_FIELDS = {
   steadfast: ["apiKey", "secretKey", "webhookToken"],
   pathao: ["clientSecret", "password", "webhookSecret"],
   sms: ["apiKey"],
+  email: ["password"],
   sslcommerz: ["storePassword"],
 } as const;
 
@@ -54,6 +65,8 @@ export async function getIntegrations(): Promise<Integrations> {
     str((s[group] as Record<string, unknown>)?.[field]);
   const env = process.env;
   const smsGroup = (s.sms ?? {}) as Record<string, unknown>;
+  const emailGroup = (s.email ?? {}) as Record<string, unknown>;
+  const port = Number(emailGroup.port ?? env.SMTP_PORT ?? 465);
   return {
     steadfast: {
       apiKey: sec("steadfast", "apiKey") || env.STEADFAST_API_KEY || "",
@@ -82,13 +95,19 @@ export async function getIntegrations(): Promise<Integrations> {
       notifyCustomerConfirmed: bool(smsGroup.notifyCustomerConfirmed, true),
       notifyCustomerShipped: bool(smsGroup.notifyCustomerShipped, true),
     },
+    email: {
+      host: plain("email", "host") || env.SMTP_HOST || "",
+      port: Number.isInteger(port) && port > 0 && port < 65536 ? port : 465,
+      secure: bool(emailGroup.secure, (env.SMTP_SECURE ?? "true") !== "false"),
+      user: plain("email", "user") || env.SMTP_USER || "",
+      password: sec("email", "password") || env.SMTP_PASS || "",
+      fromEmail: plain("email", "fromEmail") || env.SMTP_FROM || "",
+      fromName: plain("email", "fromName"),
+    },
     sslcommerz: {
       storeId: plain("sslcommerz", "storeId") || env.SSLCZ_STORE_ID || "",
       storePassword: sec("sslcommerz", "storePassword") || env.SSLCZ_STORE_PASS || "",
-      live: bool(
-        (s.sslcommerz as Record<string, unknown>)?.live,
-        env.SSLCZ_IS_LIVE === "true",
-      ),
+      live: bool((s.sslcommerz as Record<string, unknown>)?.live, env.SSLCZ_IS_LIVE === "true"),
       enabled: bool((s.sslcommerz as Record<string, unknown>)?.enabled, false),
     },
     defaultCourier: str(s.defaultCourier) === "pathao" ? "pathao" : "steadfast",
@@ -135,6 +154,7 @@ export const isPathaoReady = (i: Integrations) =>
     i.pathao.password &&
     i.pathao.storeId
   );
+export const isEmailReady = (i: Integrations) => !!(i.email.host && i.email.fromEmail);
 export const isSmsReady = (i: Integrations) => i.sms.provider !== "none" && !!i.sms.apiKey;
 export const isSslczReady = (i: Integrations) =>
   !!(i.sslcommerz.storeId && i.sslcommerz.storePassword);

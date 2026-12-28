@@ -10,6 +10,7 @@ import {
   saveIntegrations,
   isPathaoReady,
   isSmsReady,
+  isEmailReady,
   isSslczReady,
   isSteadfastReady,
 } from "@/lib/integrations";
@@ -18,6 +19,7 @@ import { siteOrigin } from "@/lib/payment/online";
 import { steadfastBalance } from "@/lib/courier/steadfast";
 import { pathaoTest } from "@/lib/courier/pathao";
 import { sendSms, smsBalance } from "@/lib/sms";
+import { sendEmail, verifySmtp } from "@/lib/email";
 import { validationError, type ActionResult } from "@/lib/action-result";
 import { normalizePhone } from "@/validations/checkout";
 
@@ -51,6 +53,27 @@ const schema = z.object({
     notifyCustomerConfirmed: z.boolean(),
     notifyCustomerShipped: z.boolean(),
   }),
+  email: z.object({
+    host: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^([a-z0-9.-]+)?$/i, "SMTP সার্ভারের নাম ঠিক নেই (যেমন mail.yourshop.com)"),
+    port: z.coerce
+      .number({ error: "পোর্ট সংখ্যা" })
+      .int("পোর্ট সংখ্যা")
+      .min(1, "পোর্ট ১–৬৫৫৩৫")
+      .max(65535, "পোর্ট ১–৬৫৫৩৫"),
+    secure: z.boolean(),
+    user: t(200),
+    password: t(300),
+    fromEmail: z
+      .string()
+      .trim()
+      .max(200)
+      .refine((v) => !v || z.email().safeParse(v).success, "পাঠানোর ইমেইল ঠিক নেই"),
+    fromName: t(80),
+  }),
   sslcommerz: z.object({
     storeId: t(100),
     storePassword: t(200),
@@ -75,6 +98,7 @@ export async function saveIntegrationSettings(input: IntegrationsInput): Promise
     steadfast: { ...d.steadfast, webhookToken: "" },
     pathao: d.pathao,
     sms: d.sms,
+    email: d.email,
     sslcommerz: d.sslcommerz,
   });
   refresh();
@@ -83,7 +107,7 @@ export async function saveIntegrationSettings(input: IntegrationsInput): Promise
 
 /** "কানেকশন পরীক্ষা" — চাবি ঠিক আছে কিনা */
 export async function testIntegration(
-  kind: "steadfast" | "pathao" | "sms" | "sslcommerz",
+  kind: "steadfast" | "pathao" | "sms" | "sslcommerz" | "email",
 ): Promise<ActionResult> {
   if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
   const i = await getIntegrations();
@@ -120,7 +144,11 @@ export async function testIntegration(
           }
         : { ok: false, text: s.error };
     }
-  } else
+  } else if (kind === "email")
+    r = isEmailReady(i)
+      ? await verifySmtp(i.email)
+      : { ok: false, text: "আগে SMTP সার্ভার আর পাঠানোর ইমেইল সেভ করুন" };
+  else
     r = isSmsReady(i)
       ? await smsBalance(i.sms)
       : { ok: false, text: "আগে প্রোভাইডার ও API Key সেভ করুন" };
@@ -142,4 +170,22 @@ export async function sendTestSms(phone: string): Promise<ActionResult> {
     : r.status === "LOGGED"
       ? { ok: true, message: "প্রোভাইডার সেট নেই — SMS শুধু লগে লেখা হয়েছে" }
       : { ok: false, error: `পাঠানো যায়নি: ${r.response}` };
+}
+
+export async function sendTestEmail(to: string): Promise<ActionResult> {
+  if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
+  const email = to.trim().toLowerCase();
+  if (!z.email().safeParse(email).success) return { ok: false, error: "সঠিক ইমেইল দিন" };
+  const i = await getIntegrations();
+  if (!isEmailReady(i)) return { ok: false, error: "আগে SMTP সার্ভার আর পাঠানোর ইমেইল সেভ করুন" };
+  const r = await sendEmail({
+    to: email,
+    subject: "পরীক্ষামূলক ইমেইল",
+    text: "আপনার দোকানের ইমেইল ঠিকমতো কাজ করছে। এখন থেকে কাস্টমার ইমেইলে কোড পাবেন।",
+    purpose: "TEST",
+  });
+  refresh();
+  return r.ok
+    ? { ok: true, message: "ইমেইল পাঠানো হয়েছে — ইনবক্স আর স্প্যাম দুটোই দেখুন" }
+    : { ok: false, error: `পাঠানো যায়নি: ${r.response}` };
 }

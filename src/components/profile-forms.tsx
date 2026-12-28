@@ -2,10 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { KeyRound, Smartphone, UserRound } from "lucide-react";
+import { KeyRound, Mail, Smartphone, UserRound } from "lucide-react";
 import {
   changePassword,
+  confirmEmailCode,
   confirmPhoneChange,
+  requestEmailVerify,
   requestPhoneChange,
   updateProfile,
 } from "@/actions/profile";
@@ -22,6 +24,8 @@ export type ProfileView = {
   phone: string;
   roleLabel?: string;
   smsReady: boolean;
+  emailReady: boolean;
+  emailVerified: boolean;
   demoLocked: boolean;
   passwordChanged: string | null; // আগে থেকে সাজানো তারিখ
 };
@@ -108,6 +112,9 @@ export function ProfileForms({ view }: { view: ProfileView }) {
   return (
     <div className="grid gap-4">
       <ProfileCard view={view} />
+      {view.emailReady && view.email && !view.emailVerified && !view.demoLocked ? (
+        <EmailVerifyCard email={view.email} />
+      ) : null}
       <PhoneCard view={view} />
       <PasswordCard view={view} />
     </div>
@@ -119,6 +126,21 @@ function ProfileCard({ view }: { view: ProfileView }) {
   const [errors, setErrors] = useState<Errors>({});
   const [pending, start] = useTransition();
   const emailChanged = email.trim().toLowerCase() !== view.email;
+  // নতুন ইমেইলে কোড গেছে — কোড দিলে তবেই ইমেইল বদলাবে
+  const [codeFor, setCodeFor] = useState<string | null>(null);
+  if (codeFor)
+    return (
+      <Card icon={<Mail className="size-4" />} title="নতুন ইমেইল যাচাই">
+        <EmailCodeForm
+          email={codeFor}
+          onDone={() => setCodeFor(null)}
+          onCancel={() => {
+            setCodeFor(null);
+            setEmail(view.email);
+          }}
+        />
+      </Card>
+    );
   return (
     <Card
       icon={<UserRound className="size-4" />}
@@ -140,6 +162,7 @@ function ProfileCard({ view }: { view: ProfileView }) {
             if (r.ok) {
               toast.success(r.message);
               setErrors({});
+              if (r.data?.step === "email-code") setCodeFor(r.data.email);
             } else {
               setErrors(
                 Object.fromEntries(
@@ -164,7 +187,13 @@ function ProfileCard({ view }: { view: ProfileView }) {
           />
           <Field
             id="pf-email"
-            label="ইমেইল (ঐচ্ছিক — ইমেইল দিয়েও লগইন করা যায়)"
+            label={
+              view.email && !emailChanged
+                ? view.emailVerified
+                  ? "ইমেইল (যাচাই করা)"
+                  : "ইমেইল (যাচাই হয়নি)"
+                : "ইমেইল (ঐচ্ছিক — ইমেইল দিয়েও লগইন করা যায়)"
+            }
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -184,6 +213,101 @@ function ProfileCard({ view }: { view: ProfileView }) {
         ) : null}
         <Submit pending={pending}>প্রোফাইল সেভ করুন</Submit>
       </form>
+    </Card>
+  );
+}
+
+function EmailCodeForm({
+  email,
+  onDone,
+  onCancel,
+}: {
+  email: string;
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
+  const [errors, setErrors] = useState<Errors>({});
+  const [pending, start] = useTransition();
+  return (
+    <form
+      noValidate
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        start(async () => {
+          const r = await confirmEmailCode({ code: String(fd.get("em-code") ?? "") });
+          if (r.ok) {
+            toast.success(r.message);
+            setErrors({});
+            onDone();
+          } else {
+            setErrors({ "em-code": r.fieldErrors?.code ?? [r.error] });
+            toast.error(r.error);
+          }
+        });
+      }}
+    >
+      <p className="bg-muted rounded-lg p-3 text-sm">
+        {email}-এ একটি ৬ অঙ্কের কোড গেছে। ইনবক্সে না পেলে স্প্যাম দেখুন।
+      </p>
+      <Field
+        id="em-code"
+        label="ইমেইলে পাওয়া কোড"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        errors={errors["em-code"]}
+      />
+      <div className="flex items-center justify-end gap-2">
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="h-11 rounded-lg px-4 text-sm">
+            বাদ দিন
+          </button>
+        ) : null}
+        <button
+          type="submit"
+          disabled={pending}
+          className="bg-primary text-primary-foreground h-11 rounded-lg px-5 text-sm font-medium disabled:opacity-60"
+        >
+          {pending ? "অপেক্ষা করুন..." : "যাচাই করুন"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function EmailVerifyCard({ email }: { email: string }) {
+  const [sent, setSent] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <Card
+      icon={<Mail className="size-4" />}
+      title="ইমেইল যাচাই"
+      hint="যাচাই করলে পাসওয়ার্ড ভুলে গেলে ইমেইলেও কোড পাবেন, আর নিরাপত্তার খবর ইমেইলেও যাবে।"
+    >
+      {sent ? (
+        <EmailCodeForm email={email} onDone={() => setSent(false)} />
+      ) : (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const r = await requestEmailVerify();
+                if (r.ok) {
+                  toast.success(r.message);
+                  setSent(true);
+                } else toast.error(r.error);
+              })
+            }
+            className="h-11 rounded-lg border px-5 text-sm font-medium disabled:opacity-60"
+          >
+            {pending ? "পাঠানো হচ্ছে..." : "ইমেইলে কোড পাঠান"}
+          </button>
+        </div>
+      )}
     </Card>
   );
 }
