@@ -21,9 +21,13 @@ const slugify = (s: string) =>
 
 async function ensureImage(file: string, svg: string) {
   const full = path.join(UPLOAD_DIR, "demo", file);
+  let ok = false;
   try {
     await access(full);
-  } catch {
+    // আগের ছোট (৮০০px) ডেমো ছবি হলে বড় করে আবার — জুমে পরিষ্কার দেখাতে
+    ok = ((await sharp(full).metadata()).width ?? 0) >= 1600;
+  } catch {}
+  if (!ok) {
     await mkdir(path.dirname(full), { recursive: true });
     await writeFile(full, await sharp(Buffer.from(svg)).webp({ quality: 80 }).toBuffer());
   }

@@ -31,6 +31,7 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
     messenger: d.messenger,
     address: d.address || "",
     primaryColor: d.primaryColor,
+    productZoom: d.productZoom,
   };
   const delivery = {
     ...old("delivery"),

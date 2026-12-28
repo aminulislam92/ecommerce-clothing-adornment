@@ -50,6 +50,7 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
   const [banner, setBanner] = useState(initial.banner ?? "");
   const [bannerMobile, setBannerMobile] = useState(initial.bannerMobile ?? "");
   const [color, setColor] = useState(initial.primaryColor);
+  const [zoom, setZoom] = useState(initial.productZoom);
   const [errors, setErrors] = useState<Errors>({});
   const [pending, startTransition] = useTransition();
 
@@ -67,6 +68,7 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
       messenger: s("messenger"),
       address: s("address"),
       primaryColor: color,
+      productZoom: zoom,
       insideDhaka: s("insideDhaka"),
       subDhaka: s("subDhaka"),
       outsideDhaka: s("outsideDhaka"),
@@ -199,6 +201,36 @@ export function SettingsForm({ initial }: { initial: Required<SettingsInput> }) 
           defaultValue={initial.bannerLink}
           errors={errors.bannerLink}
         />
+      </Section>
+
+      <Section
+        title="পণ্যের ছবিতে জুম"
+        hint="কম্পিউটারে মাউস রাখলে ছবি বড় হয়ে দেখায়। মোবাইলে ছবিতে চাপলে সবসময় পুরো স্ক্রিনে খোলে।"
+      >
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="ছবিতে জুম">
+          {(
+            [
+              ["side", "পাশে বড় করে", "ছবির উপর চৌকো লেন্স, ডানে বড় ছবি"],
+              ["inner", "ছবির ভেতরেই", "মাউসের জায়গায় ছবিটাই বড় হয়"],
+              ["off", "বন্ধ", "মাউস রাখলে কিছু হয় না"],
+            ] as const
+          ).map(([v, label, sub]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={zoom === v}
+              onClick={() => setZoom(v)}
+              className={cn(
+                "rounded-lg border p-3 text-left",
+                zoom === v && "border-primary bg-primary/5",
+              )}
+            >
+              <span className="block text-sm font-medium">{label}</span>
+              <span className="text-muted-foreground block text-xs">{sub}</span>
+            </button>
+          ))}
+        </div>
       </Section>
 
       <Section title="রং" hint="বোতাম, দাম আর শিরোনামে এই রং বসে">

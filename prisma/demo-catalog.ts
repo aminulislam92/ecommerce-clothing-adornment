@@ -700,9 +700,10 @@ function shapeSvg(shape: Shape, fill: string): string {
 }
 
 export function productSvg(shape: Shape, colorHex: string, label: string): string {
-  // হালকা পটভূমি (রঙের ৮৮% সাদা মিশিয়ে), নিচে ছোট লেবেল
+  // হালকা পটভূমি (রঙের ৮৮% সাদা মিশিয়ে), নিচে ছোট লেবেল।
+  // ১৬০০×২০০০ — পণ্যের পাতায় মাউস রাখলে ৩ গুণ পর্যন্ত পরিষ্কার জুম
   const bg = mixWithWhite(colorHex, 0.86);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 400 500">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2000" viewBox="0 0 400 500">
   <rect width="400" height="500" fill="${bg}"/>
   <ellipse cx="200" cy="470" rx="130" ry="10" fill="rgba(0,0,0,0.06)"/>
   ${shapeSvg(shape, colorHex)}

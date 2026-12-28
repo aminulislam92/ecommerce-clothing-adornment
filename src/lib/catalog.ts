@@ -24,6 +24,8 @@ export type SiteInfo = {
   bannerMobile: string | null;
   bannerLink: string | null;
   address: string | null;
+  // পণ্যের ছবিতে জুম: পাশে বড় প্যানেল / ছবির ভেতরেই / বন্ধ
+  productZoom: "side" | "inner" | "off";
   deliveryInsideDhaka: number;
   deliverySubDhaka: number; // সাভার, গাজীপুর, নারায়ণগঞ্জ, কেরানীগঞ্জ
   deliveryOutsideDhaka: number;
@@ -87,6 +89,8 @@ export async function getSite(): Promise<SiteInfo> {
     bannerMobile: str(site.bannerMobile),
     bannerLink: str(site.bannerLink),
     address: str(site.address),
+    productZoom:
+      site.productZoom === "inner" || site.productZoom === "off" ? site.productZoom : "side",
     deliveryInsideDhaka: Number(delivery.insideDhaka ?? 70),
     deliverySubDhaka: Number(delivery.subDhaka ?? 100),
     deliveryOutsideDhaka: Number(delivery.outsideDhaka ?? 130),
