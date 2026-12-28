@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { raiseAlert } from "@/lib/alerts";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { sendOrderEvent } from "@/lib/order-events";
@@ -166,6 +167,13 @@ export async function confirmPayment(tranId: string, valId: string): Promise<Con
   if (!outcome) return { ok: true, orderNumber }; // অন্য কলব্যাক আগেই করেছে
 
   const { order, next, paid } = outcome;
+  await raiseAlert({
+    kind: "ONLINE_PAYMENT",
+    title: `অনলাইনে ${formatBDT(payment.amount)} এসেছে — ${orderNumber}`,
+    body: `${order.customerName}${risky ? " — ঝুঁকিপূর্ণ বলে হোল্ডে, যাচাই করুন" : ""}`,
+    href: `/admin/orders/${order.id}`,
+    refKey: `pay:${payment.id}`,
+  });
   // বিজ্ঞাপন প্ল্যাটফর্মে Purchase (অনলাইনে টাকা পাওয়া গেছে)
   try {
     after(() => sendOrderEvent(order.id, "paid"));

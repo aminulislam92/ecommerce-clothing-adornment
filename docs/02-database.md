@@ -232,3 +232,10 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `Order.deliveredAt`, `Order.returnedAt` — অবস্থা বদলের সময় বসে; পুরনো অর্ডারে ইতিহাস থেকে (না পেলে updatedAt)
 - নতুন অনুমতি: `expenses:manage`, `reports:profit` (ম্যানেজার, অ্যাডমিন)
 - লাভ-ক্ষতি (`lib/profit.ts`): বিক্রি = মাসে ডেলিভারি হওয়া অর্ডারের মোট; − টাকা ফেরত − কেনা দাম (OrderItem.unitCost) + ফেরত এসে স্টকে ওঠা মালের কেনা দাম = মোট লাভ; − কুরিয়ার ফেরত চার্জ − কাস্টমারের ফেরত আনার খরচ − নষ্ট/হারানো মাল (এখনকার কেনা দামে) − খরচ = নিট লাভ
+
+### migration — `20261228020000_admin_alerts`
+- `AdminAlert` (kind: NEW_ORDER, ONLINE_PAYMENT, LOW_STOCK, OUT_OF_STOCK, COURIER_RETURN, STUCK_SHIPPED, INCOMPLETE, SUPPLIER_DUE, PURCHASE_DUE; title, body, href, permission — কারা দেখবে, refKey ইউনিক — একই ঘটনায় দুবার নয়)
+- `User.alertsReadAt` — ঘণ্টা খুললে বসে; এর পরেরগুলো "নতুন"
+- `ProductVariant.stockAlert` (০ = না, ১ = কম, ২ = শেষ) — শর্তসহ আপডেটে একবারই জানায়, স্টক বাড়লে ০; চালুর সময় এখনকার অবস্থা বসানো, তাই পুরনো কম স্টকের জন্য একসাথে অনেক নোটিফিকেশন নয়
+- সেটিংস `Setting["alerts"]`: কোনগুলো মালিকের SMS-এ, রাতের সারাংশ, কুরিয়ারে আটকের দিন (২–৩০), অসম্পূর্ণের সীমা
+- কোথা থেকে আসে: নতুন অর্ডার (`notifyOwnerNewOrder`), অনলাইন পেমেন্ট (`confirmOnlinePayment`), কুরিয়ার ফেরত (`transitionOrder` → RETURN_PENDING), স্টক (চেকআউট/হাতের অর্ডারের পরে আর ক্রন), বাকিগুলো ক্রন (`scanAlerts`); কুরিয়ারে আটকে — দিনে একটা (কতগুলো), অসম্পূর্ণ — দিনে একটা, সাপ্লায়ারের বাকি — সপ্তাহে একটা, রাতের সারাংশ — রাত ৯টার পরে দিনে একবার (SmsLog `DAILY_SUMMARY`)

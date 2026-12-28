@@ -126,6 +126,7 @@
 | `admin/purchases.ts` | `saveSupplier`, `setSupplierActive`, `searchPurchaseVariants`, `savePurchase`, `receivePurchase`, `closePurchase`, `cancelPurchase`, `addSupplierPayment`, `deleteSupplierPayment` | `purchases:manage` | ✅ |
 | `admin/returns.ts` | `createReturn`, `receiveCustomerReturn`, `recordRefund`, `closeReturn`, `cancelReturn` (+ `orders.ts` `receiveReturn` এ কুরিয়ারের ফেরত চার্জ; `manual-order.ts` এ `exchangeFor`) | `orders:update` | ✅ |
 | `admin/expenses.ts` | `saveExpense`, `deleteExpense` (নিয়মিতের মাসেরটা শুধু বাদ), `saveRecurring`, `setRecurringActive` | `expenses:manage` | ✅ |
+| `admin/alerts.ts` | `alertCount`, `openAlerts` (খুললে পড়া), `saveAlertSettingsAction` | স্টাফ / `settings:manage` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
 | `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
@@ -160,6 +161,8 @@
 | `/admin/reports?tab=profit&month=&by=` | লাভ-ক্ষতি — আগের মাসের সাথে তুলনা, পণ্য/ক্যাটাগরি অনুযায়ী লাভ ও মার্জিন (`reports:profit`) |
 | `/admin/reports/profit-csv?month=` | লাভ-ক্ষতির CSV (Excel-এ বাংলা খোলে) |
 | `/admin/reports?tab=stock&view=` | স্টক: সারাংশ (কেনা ও বিক্রি দামে), কম স্টক ও কত আনবেন, শেষ, ৬০ দিন বিক্রি নেই |
+| `/admin/alerts?kind=` | সব নোটিফিকেশন (শেষ ১০০), ধরন অনুযায়ী; খুললে পড়া হয় (স্টাফ) |
+| `/admin/settings/alerts` | নোটিফিকেশন সেটিংস — মালিকের SMS, রাতের সারাংশ, কখন জানাবে (`settings:manage`) |
 | `/admin/orders/new?exchange=` | বদলের অর্ডার — আগের অর্ডারের কাস্টমার/ঠিকানা বসানো, সেভ হলে বদলের সাথে যুক্ত |
 
 ## মার্কেটিং রুট

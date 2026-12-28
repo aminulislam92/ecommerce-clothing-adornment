@@ -2,6 +2,7 @@ import { getSite } from "@/lib/catalog";
 import { getIntegrations } from "@/lib/integrations";
 import { formatBDT } from "@/lib/format";
 import { sendSms } from "@/lib/sms";
+import { raiseAlert } from "@/lib/alerts";
 
 // SMS নোটিফিকেশন — সেটিংসে চালু/বন্ধ করা যায়। ব্যর্থ হলেও অর্ডারের কাজ আটকায় না।
 
@@ -19,6 +20,14 @@ export async function notifyOwnerNewOrder(order: NewOrderInfo) {
     console.info(
       `[order] নতুন অর্ডার ${order.orderNumber} — ${order.customerName} (${order.customerPhone}), ৳${order.total}`,
     );
+    // অ্যাডমিনের ঘণ্টা আইকনে — SMS চালু থাকুক বা না থাকুক
+    await raiseAlert({
+      kind: "NEW_ORDER",
+      title: `নতুন অর্ডার ${order.orderNumber}`,
+      body: `${order.customerName}, ${order.itemCount}টি পণ্য, ${formatBDT(order.total)}`,
+      href: order.id ? `/admin/orders/${order.id}` : "/admin/orders",
+      refKey: `order:${order.orderNumber}`,
+    });
     const { sms } = await getIntegrations();
     if (!sms.notifyOwnerNewOrder || !sms.ownerPhone) return;
     await sendSms({

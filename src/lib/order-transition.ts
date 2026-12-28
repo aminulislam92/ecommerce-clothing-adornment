@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { NEXT_STATUS, RESTOCK_STATUSES, STATUS_LABEL } from "@/lib/order-status";
 import { returnStock } from "@/lib/order-stock";
 import { notifyCustomerConfirmed, notifyCustomerShipped } from "@/lib/notify";
+import { raiseAlert } from "@/lib/alerts";
 
 export type TransitionResult = { ok: true } | { ok: false; error: string };
 
@@ -70,6 +71,15 @@ export async function transitionOrder(opts: {
     throw e;
   }
   if (restock) refreshCatalog();
+
+  if (opts.next === "RETURN_PENDING")
+    await raiseAlert({
+      kind: "COURIER_RETURN",
+      title: `${order.orderNumber} ফেরত আসছে`,
+      body: `${order.customerName} — পার্সেল হাতে পেলে রিটার্ন পেজ থেকে রিসিভ করুন`,
+      href: "/admin/returns",
+      refKey: `return:${order.id}`,
+    });
 
   // "ডেলিভারিতে Purchase" মোডে বিজ্ঞাপন প্ল্যাটফর্মে বিক্রি জানানো
   if (opts.next === "DELIVERED") {

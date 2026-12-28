@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { AdminMobileMenu, AdminSidebar } from "@/components/admin/admin-nav";
+import { AlertBell } from "@/components/admin/alert-bell";
+import { unreadAlertCount } from "@/lib/alerts";
 
 // ক্রম: এক-মালিকানা দোকানে সবচেয়ে বেশি লাগে অর্ডার ও পণ্য
 const nav: { href: string; label: string; permission: Permission }[] = [
@@ -51,7 +53,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
 async function AdminShell({ children }: { children: React.ReactNode }) {
   // ক্রম জরুরি: আগে requireStaff (কুকি পড়ে, তাই রিকোয়েস্ট-টাইম), তারপর DB — একসাথে চালালে বিল্ডের সময় DB-তে যেত
   const user = await requireStaff();
-  const site = await getSite();
+  const [site, unread] = await Promise.all([getSite(), unreadAlertCount(user)]);
   const items = nav
     .filter((item) => can(user.role, item.permission))
     .map(({ href, label }) => ({ href, label }));
@@ -64,6 +66,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           <AdminMobileMenu items={items} shopName={site.name} />
           <span className="truncate font-semibold md:hidden">{site.name}</span>
           <div className="ml-auto flex items-center gap-2">
+            <AlertBell initialCount={unread} />
             {can(user.role, "orders:update") ? (
               <Button
                 size="sm"
