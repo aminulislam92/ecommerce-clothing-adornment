@@ -758,10 +758,10 @@ async function Profit({ month, by }: { month: string; by: "product" | "category"
         />
         <Box
           label="খরচ"
-          value={formatBDT(s.expenseTotal + s.returnCharges + s.damagedStock)}
+          value={formatBDT(s.expenseTotal + s.returnCharges + s.courierFees + s.damagedStock)}
           sub={change(
-            s.expenseTotal + s.returnCharges + s.damagedStock,
-            prev.expenseTotal + prev.returnCharges + prev.damagedStock,
+            s.expenseTotal + s.returnCharges + s.courierFees + s.damagedStock,
+            prev.expenseTotal + prev.returnCharges + prev.courierFees + prev.damagedStock,
           )}
         />
       </div>
@@ -838,8 +838,9 @@ async function Profit({ month, by }: { month: string; by: "product" | "category"
       )}
       <p className="text-muted-foreground text-xs">
         বিক্রি ধরা হয় যে মাসে অর্ডার ডেলিভারি হয়েছে। পরে ফেরত এলে সে মাসের বিক্রি থেকে বাদ পড়ে। কেনা
-        দাম = বিক্রির দিনের কেনা দাম। কুরিয়ারের মাসিক বিল খরচ পাতায় &ldquo;কুরিয়ার বিল&rdquo; খাতে
-        লিখুন। পণ্যের তালিকায় ছাড় আর ডেলিভারি চার্জ ধরা হয়নি।
+        দাম = বিক্রির দিনের কেনা দাম। কুরিয়ারের চার্জ আসে কুরিয়ার পাতায় &ldquo;টাকা বুঝে নিন&rdquo; থেকে
+        — সেখানে লিখলে খরচ পাতায় আবার &ldquo;কুরিয়ার বিল&rdquo; লিখবেন না। পণ্যের তালিকায় ছাড় আর
+        ডেলিভারি চার্জ ধরা হয়নি।
       </p>
     </>
   );
@@ -878,6 +879,13 @@ function ProfitStatement({ s, prev }: { s: ProfitSummary; prev: ProfitSummary })
       before: prev.returnCharges,
       sign: -1,
       sub: "কুরিয়ার ফেরত + কাস্টমারের ফেরত আনা",
+    },
+    {
+      label: "কুরিয়ারের চার্জ",
+      now: s.courierFees,
+      before: prev.courierFees,
+      sign: -1,
+      sub: "টাকা বুঝে নেওয়ার সময় কাটা",
     },
     { label: "নষ্ট/হারানো মাল", now: s.damagedStock, before: prev.damagedStock, sign: -1 },
     ...[...new Set([...s.expenses, ...prev.expenses].map((e) => e.category))].map((c) => ({

@@ -88,6 +88,17 @@ export async function steadfastBalance(creds: Creds): Promise<{ ok: boolean; tex
   }
 }
 
+/** কুরিয়ারের কাছে জমা টাকা (Steadfast-এর নিজের হিসাব) — না পেলে null */
+export async function steadfastBalanceAmount(creds: Creds): Promise<number | null> {
+  try {
+    const { json } = await call(creds, "/get_balance");
+    const v = Number(json.current_balance);
+    return Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export type FraudScore = {
   score: number | null;
   level: string | null;

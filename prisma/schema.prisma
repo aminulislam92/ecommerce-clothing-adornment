@@ -416,6 +416,13 @@ model Order {
   // লাভ-ক্ষতিতে কোন মাসের বিক্রি — ডেলিভারি/ফেরতের দিন
   deliveredAt  DateTime?
   returnedAt   DateTime?
+  // কুরিয়ারে দেওয়া আর ফেরত শুরুর দিন — কতদিন আটকে আছে তার হিসাব
+  shippedAt    DateTime?
+  returningAt  DateTime?
+  // কুরিয়ার থেকে COD-র টাকা বুঝে পাওয়া (কাস্টমার দেওয়া আর দোকানে আসা আলাদা)
+  settlementId String?
+  settlement   CourierSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  settledAt    DateTime?
   // ম্যানুয়াল অর্ডার কে তুলেছেন (ওয়েবসাইটের অর্ডারে খালি)
   createdById  String?
   createdBy    User?   @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -439,6 +446,7 @@ model Order {
 
   @@index([status, createdAt])
   @@index([status, deliveredAt])
+  @@index([courierName, status, settlementId])
   @@index([customerPhone])
   @@index([utmCampaign])
 }
@@ -874,6 +882,10 @@ enum AlertKind {
   INCOMPLETE
   SUPPLIER_DUE
   PURCHASE_DUE
+  COURIER_DUE
+  RETURN_NOT_RECEIVED
+  RETURN_RATE
+  SETTLEMENT_SHORT
 }
 
 model AdminAlert {
@@ -902,4 +914,26 @@ model EmailLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// ---- কুরিয়ারের টাকা বুঝে নেওয়া ----
+model CourierSettlement {
+  id          String   @id @default(cuid())
+  number      String   @unique // CS-YYMMDD-XXXX
+  courier     String // steadfast | pathao | অন্য নাম
+  date        DateTime @db.Date
+  reference   String? // কুরিয়ারের ইনভয়েস/পেমেন্ট নম্বর
+  expected    Decimal  @db.Decimal(12, 2) // বাছাই করা অর্ডারগুলোর কাস্টমারের দেওয়া টাকা
+  received    Decimal  @db.Decimal(12, 2) // হাতে/অ্যাকাউন্টে এল
+  deliveryFee Decimal  @default(0) @db.Decimal(10, 2)
+  codFee      Decimal  @default(0) @db.Decimal(10, 2)
+  returnFee   Decimal  @default(0) @db.Decimal(10, 2)
+  method      String? // BANK | BKASH | NAGAD | CASH
+  note        String?
+  receipt     String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  orders      Order[]
+
+  @@index([courier, date])
 }

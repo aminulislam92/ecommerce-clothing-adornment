@@ -245,3 +245,12 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - SMTP সেটিংস `Setting["integrations"].email` (host, port, secure, user, password — এনক্রিপ্ট, fromEmail, fromName); `.env` এ `SMTP_*` দিলে সেটিংস খালি থাকলে সেগুলো
 - `PasswordResetOtp` আগের টেবিলই: purpose `reset` (target = `email:<ইমেইল>` হলে ইমেইলের কোড, null হলে SMS), `phone`, নতুন `email` (target = যে ইমেইল যাচাই হচ্ছে)
 - `User.emailVerified` — কোড মিললে বসে; SMTP ছাড়া ইমেইল বদলালে null
+
+### migration — `20261228040000_courier_settlement`
+- `CourierSettlement` (number `CS-…` ইউনিক, courier, date, reference, expected — বাছাই করা অর্ডারের COD পাওনা, received, deliveryFee, codFee, returnFee, method BANK/BKASH/NAGAD/CASH, note, receipt, createdById)
+- `Order.settlementId` (মুছলে null), `Order.settledAt` — কুরিয়ার থেকে টাকা বুঝে পাওয়ার সময়; পাওনা = DELIVERED + settledAt null, টাকা = COD হলে `total − advancePaid` (অনলাইনে দেওয়া অর্ডারে ০)
+- `Order.shippedAt` (SHIPPED হলে), `Order.returningAt` (RETURN_PENDING হলে) — `transitionOrder` বসায়; পুরনো অর্ডারে OrderActivity থেকে, না পেলে updatedAt
+- চালুর সময় আগের সব DELIVERED অর্ডারে `settledAt = deliveredAt` — পুরনো অর্ডার পাওনায় আসে না
+- index `[courierName, status, settlementId]`
+- `AlertKind` নতুন: COURIER_DUE, RETURN_NOT_RECEIVED, RETURN_RATE, SETTLEMENT_SHORT; `Setting["alerts"]` নতুন সীমা: courierDueDays (৭), courierDueAmount (৳৫০,০০০, অন্তত ৳১,০০০), returnStuckDays (৭), returnRate (৩০%)
+- লাভ-ক্ষতিতে কুরিয়ারের চার্জ = এই মাসে বুঝে নেওয়ার deliveryFee + codFee

@@ -129,6 +129,7 @@
 | `profile.ts` (ইমেইল) | `updateProfile` (SMTP থাকলে নতুন ইমেইলে কোড), `requestEmailVerify`, `confirmEmailCode` | লগইন করা | ✅ |
 | `admin/integrations.ts` (ইমেইল) | `testIntegration("email")`, `sendTestEmail` | `settings:manage` | ✅ |
 | `admin/alerts.ts` | `alertCount`, `openAlerts` (খুললে পড়া), `saveAlertSettingsAction` | স্টাফ / `settings:manage` | ✅ |
+| `admin/couriers.ts` | `createSettlement` (শর্তসহ আপডেট — দুবার নয়; কম এলে নোটিফিকেশন), `deleteSettlement` | `couriers:manage` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
 | `marketing-events.ts` | `trackServerEvent` (ViewContent/AddToCart/InitiateCheckout; দাম ডাটাবেস থেকে, IP-তে ১০ মিনিটে ১২০) | পাবলিক | ✅ |
@@ -164,6 +165,10 @@
 | `/admin/reports/profit-csv?month=` | লাভ-ক্ষতির CSV (Excel-এ বাংলা খোলে) |
 | `/admin/reports?tab=stock&view=` | স্টক: সারাংশ (কেনা ও বিক্রি দামে), কম স্টক ও কত আনবেন, শেষ, ৬০ দিন বিক্রি নেই |
 | `/forgot-password` | মোবাইল নম্বর বা ইমেইল দিয়ে কোড (SMS বা ইমেইলে), তারপর নতুন পাসওয়ার্ড |
+| `/admin/couriers?courier=&view=` | কুরিয়ারের হিসাব — প্রতি কুরিয়ারের কার্ড (পথে / পাওনা / ফেরত আসছে / ফেরত এসেছে), তালিকা (view = transit, due, returning, returned), Steadfast ব্যালান্স (`couriers:manage`) |
+| `/admin/couriers/settle?courier=` | কুরিয়ারের টাকা বুঝে নেওয়া — অর্ডার বাছাই, চার্জ, পাওয়া টাকা, পার্থক্য |
+| `/admin/couriers/settlements`, `/admin/couriers/settlements/[id]` | টাকা বুঝে নেওয়ার খাতা ও বিস্তারিত (বাতিল করা যায়) |
+| `/admin/couriers/export?courier=&view=` | তালিকার CSV (অনুমতি ছাড়া 403) |
 | `/admin/alerts?kind=` | সব নোটিফিকেশন (শেষ ১০০), ধরন অনুযায়ী; খুললে পড়া হয় (স্টাফ) |
 | `/admin/settings/alerts` | নোটিফিকেশন সেটিংস — মালিকের SMS, রাতের সারাংশ, কখন জানাবে (`settings:manage`) |
 | `/admin/orders/new?exchange=` | বদলের অর্ডার — আগের অর্ডারের কাস্টমার/ঠিকানা বসানো, সেভ হলে বদলের সাথে যুক্ত |

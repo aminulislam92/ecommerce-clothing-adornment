@@ -5,6 +5,7 @@ import { sendSms } from "@/lib/sms";
 import { formatBDT } from "@/lib/format";
 import { DEFAULT_LOW_STOCK } from "@/lib/stock";
 import { supplierBalances } from "@/lib/supplier-balance";
+import { courierLabel, dueByCourier } from "@/lib/couriers";
 import { ALERT_PERMISSION, SMS_ALERT_KINDS, type SmsAlertKind } from "@/lib/alert-labels";
 import { permissionsFor } from "@/lib/permissions";
 import type { Role } from "@/generated/prisma/enums";
@@ -18,6 +19,10 @@ export type AlertSettings = {
   dailySummary: boolean; // রাত ৯টায় দিনের সারাংশ মালিকের ফোনে
   stuckDays: number; // কুরিয়ারে এত দিনের বেশি থাকলে
   incompleteThreshold: number; // এতগুলো নতুন অসম্পূর্ণ অর্ডার জমলে
+  courierDueDays: number; // ডেলিভারির এত দিন পরেও কুরিয়ার টাকা না দিলে
+  courierDueAmount: number; // কোনো কুরিয়ারে পাওনা এত টাকা ছাড়ালে
+  returnStuckDays: number; // ফেরত আসছে, এত দিনেও দোকানে পৌঁছায়নি
+  returnRate: number; // গত ৭ দিনে কোনো কুরিয়ারে ফেরত এত % ছাড়ালে
 };
 
 const SMS_DEFAULT: Record<SmsAlertKind, boolean> = {
@@ -29,6 +34,10 @@ const SMS_DEFAULT: Record<SmsAlertKind, boolean> = {
   INCOMPLETE: false,
   SUPPLIER_DUE: false,
   PURCHASE_DUE: false,
+  COURIER_DUE: false,
+  RETURN_NOT_RECEIVED: false,
+  RETURN_RATE: false,
+  SETTLEMENT_SHORT: true,
 };
 
 export async function getAlertSettings(): Promise<AlertSettings> {
@@ -43,6 +52,10 @@ export async function getAlertSettings(): Promise<AlertSettings> {
     dailySummary: typeof v.dailySummary === "boolean" ? v.dailySummary : false,
     stuckDays: int(v.stuckDays, 5, 2, 30),
     incompleteThreshold: int(v.incompleteThreshold, 5, 1, 100),
+    courierDueDays: int(v.courierDueDays, 7, 1, 60),
+    courierDueAmount: int(v.courierDueAmount, 50000, 1000, 10_000_000),
+    returnStuckDays: int(v.returnStuckDays, 7, 2, 60),
+    returnRate: int(v.returnRate, 30, 5, 90),
   };
 }
 
@@ -188,41 +201,138 @@ export async function scanAlerts(now = Date.now()) {
   const out: Record<string, number> = {};
   out.stock = await checkStockAlerts(undefined, s);
 
-  // কুরিয়ারে আটকে আছে — অনেকগুলো হলেও দিনে একটা নোটিফিকেশন (একটা হলে সেটার নাম)
+  // কুরিয়ারে আটকে আছে — অনেকগুলো হলেও দিনে একটা নোটিফিকেশন (একটা হলে সেটার নাম), কুরিয়ারভেদে ভাগ
+  const cut = new Date(now - s.stuckDays * 864e5);
   const stuckWhere = {
     status: "SHIPPED" as const,
-    updatedAt: { lt: new Date(now - s.stuckDays * 864e5) },
+    OR: [{ shippedAt: { lt: cut } }, { shippedAt: null, updatedAt: { lt: cut } }],
   };
-  const [stuckCount, oldest] = await Promise.all([
-    prisma.order.count({ where: stuckWhere }),
+  const [byCourier, oldest] = await Promise.all([
+    prisma.order.groupBy({ by: ["courierName"], where: stuckWhere, _count: { _all: true } }),
     prisma.order.findFirst({
       where: stuckWhere,
-      orderBy: { updatedAt: "asc" },
-      select: { id: true, orderNumber: true, customerName: true, updatedAt: true },
+      orderBy: [{ shippedAt: "asc" }, { updatedAt: "asc" }],
+      select: { id: true, orderNumber: true, customerName: true, updatedAt: true, shippedAt: true },
     }),
   ]);
+  const stuckCount = byCourier.reduce((a, c) => a + c._count._all, 0);
+  const split = byCourier
+    .sort((x, y) => y._count._all - x._count._all)
+    .map((c) => `${courierLabel(c.courierName)} ${bn(c._count._all)}`)
+    .join(", ");
   out.stuck =
     oldest &&
     (await raiseAlert(
       stuckCount === 1
         ? {
             kind: "STUCK_SHIPPED",
-            title: `${oldest.orderNumber} কুরিয়ারে ${bn(Math.floor((now - oldest.updatedAt.getTime()) / 864e5))} দিন ধরে`,
-            body: `${oldest.customerName} — কুরিয়ারের সাথে কথা বলুন`,
+            title: `${oldest.orderNumber} কুরিয়ারে ${bn(Math.floor((now - (oldest.shippedAt ?? oldest.updatedAt).getTime()) / 864e5))} দিন ধরে`,
+            body: `${oldest.customerName} (${split}) — কুরিয়ারের সাথে কথা বলুন`,
             href: `/admin/orders/${oldest.id}`,
             refKey: `stuck:${dhakaDate(now)}`,
           }
         : {
             kind: "STUCK_SHIPPED",
             title: `${bn(stuckCount)}টি অর্ডার কুরিয়ারে ${bn(s.stuckDays)} দিনের বেশি`,
-            body: `সবচেয়ে পুরনো ${oldest.orderNumber} — কুরিয়ারের সাথে কথা বলুন`,
-            href: "/admin/orders?status=SHIPPED",
+            body: `${split} — সবচেয়ে পুরনো ${oldest.orderNumber}`,
+            href: "/admin/couriers",
             refKey: `stuck:${dhakaDate(now)}`,
           },
       s,
     ))
       ? 1
       : 0;
+
+  // কুরিয়ারের কাছে টাকা পাওনা — বেশি দিন আটকে বা অনেক টাকা জমলে, কুরিয়ারপ্রতি দিনে একটা
+  out.courierDue = 0;
+  for (const d of await dueByCourier()) {
+    const days = d.oldest ? Math.floor((now - d.oldest.getTime()) / 864e5) : 0;
+    const old = days >= s.courierDueDays;
+    const big = d.amount >= s.courierDueAmount;
+    if (!old && !big) continue;
+    if (
+      await raiseAlert(
+        {
+          kind: "COURIER_DUE",
+          title: `${d.label}-এর কাছে ${formatBDT(d.amount)} পাওনা`,
+          body: `${bn(d.count)}টি ডেলিভারির টাকা আসেনি${old ? ` — সবচেয়ে পুরনো ${bn(days)} দিন` : ""}`,
+          href: `/admin/couriers?courier=${encodeURIComponent(d.courier)}&view=due`,
+          refKey: `courier-due:${d.courier}:${dhakaDate(now)}`,
+        },
+        s,
+      )
+    )
+      out.courierDue++;
+  }
+
+  // ফেরত আসছে, কিন্তু অনেকদিনেও দোকানে পৌঁছায়নি — দিনে একটা
+  const retCut = new Date(now - s.returnStuckDays * 864e5);
+  const retStuck = await prisma.order.groupBy({
+    by: ["courierName"],
+    where: {
+      status: "RETURN_PENDING",
+      OR: [{ returningAt: { lt: retCut } }, { returningAt: null, updatedAt: { lt: retCut } }],
+    },
+    _count: { _all: true },
+  });
+  const retTotal = retStuck.reduce((a, c) => a + c._count._all, 0);
+  out.returnStuck =
+    retTotal > 0 &&
+    (await raiseAlert(
+      {
+        kind: "RETURN_NOT_RECEIVED",
+        title: `${bn(retTotal)}টি ফেরত পার্সেল ${bn(s.returnStuckDays)} দিনেও দোকানে পৌঁছায়নি`,
+        body: `${retStuck.map((c) => `${courierLabel(c.courierName)} ${bn(c._count._all)}`).join(", ")} — কুরিয়ারের কাছে খোঁজ নিন`,
+        href: "/admin/returns",
+        refKey: `ret-stuck:${dhakaDate(now)}`,
+      },
+      s,
+    ))
+      ? 1
+      : 0;
+
+  // গত ৭ দিনে কোনো কুরিয়ারে ফেরতের হার বেশি — সপ্তাহে একটা (অন্তত ১০টা পার্সেল হলে)
+  const week = new Date(now - 7 * 864e5);
+  const [dl, rt] = await Promise.all([
+    prisma.order.groupBy({
+      by: ["courierName"],
+      where: { courierName: { not: null }, status: "DELIVERED", deliveredAt: { gte: week } },
+      _count: { _all: true },
+    }),
+    prisma.order.groupBy({
+      by: ["courierName"],
+      where: {
+        courierName: { not: null },
+        status: { in: ["RETURN_PENDING", "RETURNED"] },
+        returningAt: { gte: week },
+      },
+      _count: { _all: true },
+    }),
+  ]);
+  const wk = new Date(now + 6 * 3600e3);
+  const weekKey = new Date(wk.getTime() - ((wk.getUTCDay() + 1) % 7) * 864e5)
+    .toISOString()
+    .slice(0, 10);
+  out.returnRate = 0;
+  for (const r of rt) {
+    const back = r._count._all;
+    const ok = dl.find((x) => x.courierName === r.courierName)?._count._all ?? 0;
+    const rate = Math.round((back / (back + ok)) * 100);
+    if (back + ok < 10 || rate < s.returnRate) continue;
+    if (
+      await raiseAlert(
+        {
+          kind: "RETURN_RATE",
+          title: `${courierLabel(r.courierName)}-এ ফেরত ${bn(rate)}% (গত ৭ দিন)`,
+          body: `${bn(back + ok)}টির মধ্যে ${bn(back)}টি ফেরত — এলাকা বা কাস্টমার যাচাই দেখুন`,
+          href: "/admin/couriers",
+          refKey: `ret-rate:${r.courierName}:${weekKey}`,
+        },
+        s,
+      )
+    )
+      out.returnRate++;
+  }
 
   // অসম্পূর্ণ অর্ডার জমেছে — দিনে একবার
   const pile = await prisma.incompleteCheckout.count({ where: { status: "NEW" } });
@@ -303,6 +413,7 @@ export async function sendDailySummary(now = Date.now(), settings?: AlertSetting
     where: { purpose: "DAILY_SUMMARY", createdAt: { gte: from } },
   });
   if (sent) return false;
+  const dues = await dueByCourier();
   const [orders, delivered, returned, cancelled, low] = await Promise.all([
     prisma.order.aggregate({
       where: { createdAt: { gte: from }, status: { not: "CANCELLED" } },
@@ -322,6 +433,9 @@ export async function sendDailySummary(now = Date.now(), settings?: AlertSetting
     `ফেরত আসছে ${returned}`,
     `বাতিল ${cancelled}`,
     low ? `স্টক কম/শেষ ${low}টি` : "",
+    dues.length
+      ? `কুরিয়ারে পাওনা ${dues.map((d) => `${d.label} ${formatBDT(d.amount)}`).join(", ")}`
+      : "",
   ]
     .filter(Boolean)
     .join(", ")}`;

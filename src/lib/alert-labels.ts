@@ -12,6 +12,10 @@ export const ALERT_KIND_LABEL: Record<AlertKind, string> = {
   INCOMPLETE: "অসম্পূর্ণ অর্ডার জমেছে",
   SUPPLIER_DUE: "সাপ্লায়ারের বাকি",
   PURCHASE_DUE: "ক্রয়ের মাল আসার কথা",
+  COURIER_DUE: "কুরিয়ারের কাছে টাকা পাওনা",
+  RETURN_NOT_RECEIVED: "ফেরত পার্সেল পৌঁছায়নি",
+  RETURN_RATE: "ফেরতের হার বেশি",
+  SETTLEMENT_SHORT: "কুরিয়ার টাকা কম দিয়েছে",
 };
 
 /** কোন নোটিফিকেশন কে দেখবে */
@@ -25,6 +29,10 @@ export const ALERT_PERMISSION: Record<AlertKind, Permission> = {
   INCOMPLETE: "orders:update",
   SUPPLIER_DUE: "purchases:manage",
   PURCHASE_DUE: "purchases:manage",
+  COURIER_DUE: "couriers:manage",
+  RETURN_NOT_RECEIVED: "orders:update",
+  RETURN_RATE: "couriers:manage",
+  SETTLEMENT_SHORT: "couriers:manage",
 };
 
 /** মালিকের ফোনে SMS বাছাই করা যায় যেগুলোর (নতুন অর্ডারের SMS আলাদা সেটিংসে আগে থেকেই আছে) */
@@ -37,5 +45,9 @@ export const SMS_ALERT_KINDS = [
   "INCOMPLETE",
   "SUPPLIER_DUE",
   "PURCHASE_DUE",
+  "COURIER_DUE",
+  "RETURN_NOT_RECEIVED",
+  "RETURN_RATE",
+  "SETTLEMENT_SHORT",
 ] as const satisfies readonly AlertKind[];
 export type SmsAlertKind = (typeof SMS_ALERT_KINDS)[number];
