@@ -70,6 +70,7 @@ export const settingsSchema = z.object({
     .pipe(z.string().regex(/^([A-Za-z0-9.]{3,80})?$/, "পেজের ইউজারনেম বা m.me লিংক দিন")),
   address: optional(z.string().trim().max(200)),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "রং বাছাই করুন"),
+  productZoom: z.enum(["side", "inner", "off"]).default("side"),
   insideDhaka: charge,
   subDhaka: charge,
   outsideDhaka: charge,

@@ -41,6 +41,7 @@ async function Settings() {
         messenger: site.messenger ?? "",
         address: site.address ?? "",
         primaryColor: site.primaryColor,
+        productZoom: site.productZoom,
         insideDhaka: site.deliveryInsideDhaka,
         subDhaka: site.deliverySubDhaka,
         outsideDhaka: site.deliveryOutsideDhaka,

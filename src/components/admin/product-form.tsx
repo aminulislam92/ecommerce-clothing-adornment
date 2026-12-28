@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { ArrowLeft, ArrowRight, Plus, Trash2, X } from "lucide-react";
@@ -261,7 +261,8 @@ export function ProductForm({
           <CardHeader>
             <CardTitle>ছবি</CardTitle>
             <CardDescription>
-              প্রথম ছবিটি প্রধান ছবি হিসেবে দেখাবে। তীর দিয়ে ক্রম বদলান।
+              প্রথম ছবিটি প্রধান ছবি হিসেবে দেখাবে। তীর দিয়ে ক্রম বদলান। দোকানে মাউস রাখলে ছবি বড় হয় —
+              পরিষ্কার জুমের জন্য অন্তত ১২০০px চওড়া ছবি দিন (১৬০০px হলে সবচেয়ে ভালো)।
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -269,8 +270,7 @@ export function ProductForm({
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {images.fields.map((img, i) => (
                   <div key={img.id} className="group relative overflow-hidden rounded-lg border">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img.url} alt="" className="aspect-square w-full object-cover" />
+                    <SizedThumb url={img.url} />
                     {i === 0 ? (
                       <span className="bg-primary text-primary-foreground absolute top-1 left-1 rounded px-1.5 text-xs">
                         প্রধান
@@ -314,7 +314,11 @@ export function ProductForm({
               <p className="text-muted-foreground text-sm">কোনো ছবি নেই</p>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <ImageUploader multiple onUploaded={(url) => images.append({ url, alt: "" })} />
+              <ImageUploader
+                multiple
+                minWidth={ZOOM_MIN_WIDTH}
+                onUploaded={(url) => images.append({ url, alt: "" })}
+              />
             </div>
             <FieldError message={err("images")} />
           </CardContent>
@@ -466,5 +470,36 @@ export function ProductForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+const ZOOM_MIN_WIDTH = 1200;
+
+/** ছবির থাম্বনেইল — জুমের জন্য ছোট হলে "ছোট" চিহ্ন */
+function SizedThumb({ url }: { url: string }) {
+  const [width, setWidth] = useState<number | null>(null);
+  const small = width !== null && width < ZOOM_MIN_WIDTH;
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={url}
+        alt=""
+        // ক্যাশ থেকে এলে React জোড়ার আগেই লোড হয়ে যায় — তখন onLoad আসে না
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth) setWidth(el.naturalWidth);
+        }}
+        onLoad={(e) => setWidth(e.currentTarget.naturalWidth)}
+        className="aspect-square w-full object-cover"
+      />
+      {small ? (
+        <span
+          title={`${width}px — জুমের জন্য অন্তত ${ZOOM_MIN_WIDTH}px চওড়া ছবি দিন`}
+          className="absolute top-1 right-1 rounded bg-amber-100 px-1.5 text-xs text-amber-950"
+        >
+          ছোট ছবি
+        </span>
+      ) : null}
+    </>
   );
 }

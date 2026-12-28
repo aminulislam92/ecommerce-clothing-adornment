@@ -93,7 +93,7 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
       </nav>
 
       <div className="grid gap-8 px-4 py-5 md:grid-cols-2 md:gap-12">
-        <ProductGallery images={p.images} title={title} />
+        <ProductGallery images={p.images} title={title} zoom={site.productZoom} />
         <div>
           {p.brand ? (
             <Link
