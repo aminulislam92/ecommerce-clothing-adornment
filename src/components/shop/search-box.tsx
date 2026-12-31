@@ -6,11 +6,20 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { formatBDT } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ImageSearchButton } from "@/components/shop/image-search";
 
 type Suggestion = { slug: string; name: string; price: number; image: string | null };
 
 // GET ফর্ম (জাভাস্ক্রিপ্ট ছাড়াও /search-এ যায়) + টাইপের সময় সাজেশন
-export function SearchBox({ className, autoFocus }: { className?: string; autoFocus?: boolean }) {
+export function SearchBox({
+  className,
+  autoFocus,
+  lens = false,
+}: {
+  className?: string;
+  autoFocus?: boolean;
+  lens?: boolean; // ছবি দিয়ে খোঁজা চালু থাকলে ক্যামেরা বোতাম
+}) {
   const router = useRouter();
   const listId = useId();
   const [q, setQ] = useState("");
@@ -94,8 +103,14 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
             setOpen(false);
           }
         }}
-        className="bg-shelf placeholder:text-muted-foreground focus:border-brand/50 focus:bg-background focus:ring-brand/15 h-11 w-full rounded-full border border-transparent pr-4 pl-10 text-sm outline-none focus:ring-3"
+        className={cn(
+          "bg-shelf placeholder:text-muted-foreground focus:border-brand/50 focus:bg-background focus:ring-brand/15 h-11 w-full rounded-full border border-transparent pl-10 text-sm outline-none focus:ring-3",
+          lens ? "pr-12" : "pr-4",
+        )}
       />
+      {lens ? (
+        <ImageSearchButton className="text-muted-foreground hover:text-brand hover:bg-background absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-full" />
+      ) : null}
       {showList ? (
         <ul
           id={listId}

@@ -91,6 +91,7 @@
 | GET | `/api/search?q=` | সার্চ সাজেশন (৬টি) | ২ | ✅ |
 | POST | `/api/webhooks/courier/steadfast` | Steadfast স্ট্যাটাস আপডেট — `Authorization: Bearer <টোকেন>` | ৪ | ✅ |
 | POST | `/api/webhooks/courier/pathao` | Pathao আপডেট — `X-PATHAO-Signature` যাচাই, 202 + integration secret হেডার | ৪ | ✅ |
+| POST | `/api/image-search` | ছবি দিয়ে খোঁজা — multipart `image` (≤ ৫০০ KB) বা JSON `{ vecs }` (ব্রাউজারে বানানো ছাপ); সার্ভারে না চললে `{ fallback: true }`; ১০ মিনিটে ৩০ বার; বন্ধ থাকলে 404 | সবাই | ✅ |
 | GET/POST | `/api/webhooks/meta` | Facebook/Instagram/WhatsApp মেসেজ ও কমেন্ট | ৭ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) — ডোমেইন অনুরোধ থেকে; ডেমোতে সব বন্ধ | ৫ | ✅ |
 
@@ -135,6 +136,7 @@
 | `admin/alerts.ts` | `alertCount`, `openAlerts` (খুললে পড়া), `saveAlertSettingsAction` | স্টাফ / `settings:manage` | ✅ |
 | `notifications.ts` (কাস্টমার) | `myNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `setOffersOptOut`, `pushPublicKey`, `savePushSubscription` (শুধু চেনা পুশ সার্ভিস), `removePushSubscription` | লগইন করা কাস্টমার | ✅ |
 | `admin/notifications.ts` | `countAudience`, `sendBroadcast` (মিনিটে একবার), `saveCustomerNotifySettingsAction` | `notifications:send` / `settings:manage` | ✅ |
+| `admin/image-search.ts` | `setImageSearchAction` (ডেমো অ্যাকাউন্টে নয়), `embedPendingBatch` (সার্ভারে ৮টা করে), `pendingForBrowser`, `saveBrowserVectors` (ছবি তখনো একই কিনা মিলিয়ে) | `settings:manage` | ✅ |
 | `admin/offers.ts` | `saveAnnouncementsAction`, `saveAutoOffersAction` (ডেমো অ্যাকাউন্টে সেভ হয় না), `createFlashSale` (একই পণ্য একই সময়ে দুটো সেলে নয়), `cancelFlashSaleAction` | `coupons:manage` | ✅ |
 | `checkout.ts` (কুপন) | `previewCoupon(code, phone)`, `checkoutCoupons(phone)` — "আপনার জন্য কুপন"; `placeOrder` দাম/ছাড় সার্ভারে আবার হিসাব (`quoteCheckout`) | সবাই | ✅ |
 | `admin/couriers.ts` | `createSettlement` (শর্তসহ আপডেট — দুবার নয়; কম এলে নোটিফিকেশন), `deleteSettlement` | `couriers:manage` | ✅ |
@@ -173,6 +175,7 @@
 | `/admin/reports/profit-csv?month=` | লাভ-ক্ষতির CSV (Excel-এ বাংলা খোলে) |
 | `/admin/reports?tab=stock&view=` | স্টক: সারাংশ (কেনা ও বিক্রি দামে), কম স্টক ও কত আনবেন, শেষ, ৬০ দিন বিক্রি নেই |
 | `/forgot-password` | মোবাইল নম্বর বা ইমেইল দিয়ে কোড (SMS বা ইমেইলে), তারপর নতুন পাসওয়ার্ড |
+| `/admin/settings/image-search` | ছবি দিয়ে খোঁজা — চালু/বন্ধ, কোথায় চলছে, ছবির ছাপ তৈরি (`settings:manage`) |
 | `/admin/offers` | অফার ও ফ্ল্যাশ সেল — স্ক্রলিং অফার বার, কোড ছাড়া অফার (ফ্রি ডেলিভারি/ছাড়ের ধাপ), ফ্ল্যাশ সেল তৈরি/বাতিল (`coupons:manage`) |
 | `/admin/coupons` | কুপন — নতুন নিয়ম (শুরু, সর্বোচ্চ ছাড়, ফ্রি ডেলিভারি, একজন কতবার, প্রথম অর্ডার, ক্যাটাগরি/পণ্য, দোকানে দেখানো) আর প্রতিটার হিসাব |
 | `/admin/notifications` | কাস্টমার নোটিফিকেশন — অফার পাঠানো (সবাই/যারা কিনেছেন/পণ্য পছন্দে রেখেছেন, সাথে SMS), আগে পাঠানোর তালিকা, নিজে থেকে কোনগুলো যাবে (`notifications:send`) |

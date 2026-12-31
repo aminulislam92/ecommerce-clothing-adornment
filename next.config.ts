@@ -32,6 +32,27 @@ const nextConfig: NextConfig = {
   },
   // cPanel-এ ডেপ্লয়ের জন্য: শুধু দরকারি ফাইলসহ .next/standalone তৈরি হবে
   output: "standalone",
+  // ছবি দিয়ে খোঁজা: সার্ভারের মডেল-ইঞ্জিন বান্ডেলে নয়, node_modules থেকে
+  serverExternalPackages: ["onnxruntime-node"],
+  // শুধু লিনাক্স x64-এর CPU লাইব্রেরি — Windows/Mac/ARM আর GPU (CUDA ~২৭০ MB) সার্ভারে লাগে না
+  outputFileTracingIncludes: {
+    "*": [
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime.so.1",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_shared.so",
+    ],
+  },
+  outputFileTracingExcludes: {
+    "*": [
+      "node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/win32/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/arm64/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_cuda.so",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_tensorrt.so",
+      "node_modules/onnxruntime-web/**",
+      "public/models/**",
+      "public/vendor/**",
+    ],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

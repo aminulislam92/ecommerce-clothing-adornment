@@ -49,5 +49,9 @@ next-env.d.ts
 install.log
 deps.log
 
-# অ্যাডমিন থেকে আপলোড করা ছবি (সার্ভারে থাকে, git-এ নয়)
-/uploads
+# ছবি দিয়ে খোঁজা — বিল্ডের সময় তৈরি হয় (scripts/prepare-image-search.mjs)
+/public/models/
+/public/vendor/
+
+# অ্যাডমিন/seed থেকে আসা ছবি — সার্ভারের নিজের ফোল্ডার, git-এ নয়
+/uploads/

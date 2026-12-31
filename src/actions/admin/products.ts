@@ -1,6 +1,8 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
+import { after } from "next/server";
+import { embedProduct } from "@/lib/image-search";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
 import { uniqueSlug } from "@/lib/slug";
@@ -216,6 +218,11 @@ export async function saveProduct(
   });
 
   updateTag(CATALOG_TAG);
+  // ছবি দিয়ে খোঁজার ছাপ — উত্তর পাঠানোর পরে (সার্ভারে না চললে অ্যাডমিনের "ছাপ তৈরি করুন" দিয়ে)
+  after(async () => {
+    const r = await embedProduct(productId).catch(() => "fail");
+    if (r === "done") revalidateTag(CATALOG_TAG, { expire: 0 });
+  });
   return { ok: true, message: id ? "পণ্য আপডেট হয়েছে" : "পণ্য যোগ হয়েছে", data: { id: productId } };
 }
 
