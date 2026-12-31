@@ -17,13 +17,23 @@ export function ProductCard({
   className?: string;
   /** কোণে ♡ বোতাম — পছন্দের তালিকার পেজে বন্ধ (সেখানে সরানোর বোতাম আছে) */
   heart?: boolean;
-  /** ছবির কোণে কার্টে যোগ করার বোতাম */
+  /** ♡-এর পাশে কার্টে যোগ করার বোতাম */
   cart?: boolean;
 }) {
   const title = product.nameBn || product.name;
   return (
     <div className={cn("relative", className)}>
       {heart ? <CardHeart productId={product.id} title={title} /> : null}
+      {cart && product.inStock ? (
+        // ♡-এর (বা পছন্দের পাতায় "সরান"-এর) নিচে; লিংকের বাইরে (লিংকের ভেতরে বোতাম রাখা যায় না)
+        <CardCartButton
+          slug={product.slug}
+          title={title}
+          price={product.price}
+          quickVariantId={product.quickVariantId ?? null}
+          className="absolute top-[3.25rem] left-2 z-10"
+        />
+      ) : null}
       <Link
         href={`/product/${product.slug}`}
         className="group focus-visible:ring-brand/40 block rounded-xl outline-none focus-visible:ring-3"
@@ -67,19 +77,6 @@ export function ProductCard({
           />
         </div>
       </Link>
-      {cart && product.inStock ? (
-        // ছবির মাপের স্বচ্ছ স্তর — বোতাম লিংকের বাইরে (লিংকের ভেতরে বোতাম রাখা যায় না)
-        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5]">
-          <div className="pointer-events-auto absolute right-2 bottom-2">
-            <CardCartButton
-              slug={product.slug}
-              title={title}
-              price={product.price}
-              quickVariantId={product.quickVariantId ?? null}
-            />
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -48,7 +48,9 @@ export function CardCartButton({
   title,
   price,
   quickVariantId,
+  className,
 }: {
+  className?: string;
   slug: string;
   title: string;
   price: number;
@@ -87,7 +89,10 @@ export function CardCartButton({
         disabled={pending && !!quickVariantId}
         aria-label={`কার্টে যোগ করুন — ${title}`}
         title="কার্টে যোগ করুন"
-        className="bg-background/95 text-foreground hover:bg-brand hover:text-white focus-visible:ring-brand/40 grid size-10 place-items-center rounded-full shadow-sm transition-colors outline-none focus-visible:ring-3 disabled:opacity-70"
+        className={cn(
+          "bg-background/90 text-foreground hover:text-brand focus-visible:ring-brand/40 grid size-9 place-items-center rounded-full shadow-sm transition-colors outline-none focus-visible:ring-3 disabled:opacity-70",
+          className,
+        )}
       >
         {pending && quickVariantId ? (
           <Loader2 className="size-[18px] animate-spin" aria-hidden />
