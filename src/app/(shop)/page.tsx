@@ -5,7 +5,8 @@ import { JsonLd } from "@/components/shop/json-ld";
 import { getMarketingPublic } from "@/lib/marketing";
 import { absUrl, siteOrigin } from "@/lib/seo";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { settleFlashSales } from "@/lib/offers";
 import { Truck } from "lucide-react";
 import { getCategoryCovers, getCategoryTree, getHomeData, getSite } from "@/lib/catalog";
 import { formatBDT } from "@/lib/format";
@@ -24,6 +25,8 @@ export default function HomePage() {
 
 async function Home() {
   await connection();
+  // সময় হওয়া ফ্ল্যাশ সেল চালু/বন্ধ — পাতা পাঠানোর পরে
+  after(() => settleFlashSales().catch(() => {}));
   const [site, data, categories, covers, mk, origin] = await Promise.all([
     getSite(),
     getHomeData(),
@@ -118,6 +121,11 @@ async function Home() {
         </section>
       ) : null}
 
+      {data.flash.length ? (
+        <div className="rounded-2xl bg-amber-50 md:px-4" data-testid="flash-shelf">
+          <Shelf title="⚡ ফ্ল্যাশ সেল" products={data.flash} />
+        </div>
+      ) : null}
       <Shelf title="অফারে আছে" href="/products?sort=price_asc" products={data.onSale} />
       <Shelf title="নতুন এসেছে" href="/products?sort=new" products={data.latest} />
       <Shelf title="সবচেয়ে জনপ্রিয়" href="/products?sort=popular" products={data.featured} />

@@ -12,7 +12,8 @@ import { getCartLines, LAST_ORDER_COOKIE, readCartSessionId } from "@/lib/cart";
 import { getCurrentUser } from "@/lib/dal";
 import { BD_PHONE_REGEX, generateOrderNumber } from "@/lib/format";
 import { rateLimit } from "@/lib/rate-limit";
-import { computeTotals, deliveryChargeFor, evaluateCoupon } from "@/lib/pricing";
+import { deliveryChargeFor } from "@/lib/pricing";
+import { publicCouponsForCart, quoteCheckout, settleFlashSales } from "@/lib/offers";
 import { notifyOwnerNewOrder } from "@/lib/notify";
 import { isPhoneBlocked } from "@/lib/customers";
 import { linkOrderStock, StockError, takeStock, uniqueOrderNumber } from "@/lib/order-stock";
@@ -26,34 +27,47 @@ import { sendOrderEvent } from "@/lib/order-events";
 import { checkStockAlerts } from "@/lib/alerts";
 import { expireUnpaidOnline, startOnlinePayment } from "@/lib/payment/online";
 
-async function findCoupon(code: string) {
-  const c = await prisma.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
-  if (!c) return null;
-  return {
-    id: c.id,
-    type: c.type,
-    value: Number(c.value),
-    minOrder: Number(c.minOrder),
-    maxUses: c.maxUses,
-    usedCount: c.usedCount,
-    expiresAt: c.expiresAt,
-    isActive: c.isActive,
-  };
-}
-
-/** চেকআউটে "প্রয়োগ করুন" — সাবটোটাল সার্ভারে কার্ট থেকেই হিসাব হয় */
+/** চেকআউটে "প্রয়োগ করুন" — সাবটোটাল সার্ভারে কার্ট থেকেই হিসাব হয়; নম্বর দেওয়া থাকলে কাস্টমারভিত্তিক নিয়মও */
 export async function previewCoupon(
   code: string,
-): Promise<{ ok: true; code: string; discount: number } | { ok: false; error: string }> {
+  phone?: string,
+): Promise<
+  | { ok: true; code: string; discount: number; freeDelivery: boolean; beaten: boolean }
+  | { ok: false; error: string }
+> {
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   if (!rateLimit(`coupon:${ip}`, 20, 10 * 60 * 1000).ok)
     return { ok: false, error: "অনেকবার চেষ্টা হয়েছে — কিছুক্ষণ পরে আবার দিন" };
-  if (!code.trim()) return { ok: false, error: "কুপন কোড লিখুন" };
+  if (typeof code !== "string" || !code.trim()) return { ok: false, error: "কুপন কোড লিখুন" };
   const lines = await getCartLines();
-  const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
-  const coupon = await findCoupon(code);
-  const res = evaluateCoupon(coupon, subtotal, new Date());
-  return res.ok ? { ok: true, code: code.trim().toUpperCase(), discount: res.discount } : res;
+  const user = await getCurrentUser();
+  const r = await quoteCheckout({
+    lines,
+    deliveryCharge: 0,
+    code: code.slice(0, 40),
+    phone: typeof phone === "string" ? normalizePhone(phone) : null,
+    userId: user?.id ?? null,
+  });
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    code: code.trim().toUpperCase(),
+    discount: r.quote.couponDiscount,
+    freeDelivery: r.quote.freeDelivery,
+    beaten: r.quote.couponBeaten,
+  };
+}
+
+/** চেকআউটের "আপনার জন্য কুপন" — পাবলিক কুপন, কোনটা চলে আর কেন চলে না */
+export async function checkoutCoupons(phone?: string) {
+  const lines = await getCartLines();
+  if (!lines.length) return [];
+  const user = await getCurrentUser();
+  return publicCouponsForCart(
+    lines,
+    typeof phone === "string" ? normalizePhone(phone) : null,
+    user?.id ?? null,
+  );
 }
 
 class CheckoutError extends Error {}
@@ -92,19 +106,22 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
   const site = await getSite();
   const district = findDistrict(data.district)!;
   const zone = zoneFor(district.name, data.dhakaArea);
-  const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
-
-  let couponId: string | null = null;
-  let discount = 0;
-  if (data.couponCode) {
-    const coupon = await findCoupon(data.couponCode);
-    const res = evaluateCoupon(coupon, subtotal, new Date());
-    if (!res.ok) return { ok: false, error: res.error, fieldErrors: { couponCode: [res.error] } };
-    couponId = coupon!.id;
-    discount = res.discount;
-  }
-  const totals = computeTotals(subtotal, deliveryChargeFor(zone, site), discount);
+  // ফ্ল্যাশ সেল এইমাত্র শেষ হয়ে থাকলে আগের দামে ফেরানো — তারপর কার্টের দাম
+  await settleFlashSales().catch(() => {});
+  const priced = await getCartLines(sid);
   const user = await getCurrentUser();
+  // কুপন আর কোড ছাড়া অফারের মধ্যে বড়টা, ফ্রি ডেলিভারি আলাদা — সব সার্ভারে
+  const q = await quoteCheckout({
+    lines: priced,
+    deliveryCharge: deliveryChargeFor(zone, site),
+    code: data.couponCode || null,
+    phone: data.phone,
+    userId: user?.id ?? null,
+  });
+  if (!q.ok) return { ok: false, error: q.error, fieldErrors: { couponCode: [q.error] } };
+  const totals = q.quote;
+  // কোড ছাড়া অফার বড় হলে কুপন লাগেনি — ব্যবহার গোনা হবে না
+  const couponId = totals.couponBeaten ? null : totals.couponId;
   // কোন বিজ্ঞাপন/লিংক থেকে এসেছেন — রিপোর্ট আর সার্ভার ইভেন্টের জন্য
   const attr = await readAttribution();
   const referer = (await headers()).get("referer");
@@ -166,7 +183,7 @@ export async function placeOrder(input: CheckoutInput): Promise<ActionResult> {
             },
           },
           items: {
-            create: lines.map((l) => ({
+            create: priced.map((l) => ({
               variantId: l.variantId,
               productName: l.title,
               variantInfo: l.variantInfo,

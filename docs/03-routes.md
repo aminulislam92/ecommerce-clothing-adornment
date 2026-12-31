@@ -94,7 +94,7 @@
 | GET/POST | `/api/webhooks/meta` | Facebook/Instagram/WhatsApp মেসেজ ও কমেন্ট | ৭ | ⏳ |
 | GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) — ডোমেইন অনুরোধ থেকে; ডেমোতে সব বন্ধ | ৫ | ✅ |
 
-`/api/cron?key=…` — ডেমোতে রাত ৩টার পরে দিনে একবার ডেমো রিসেট; `&demoReset=now` দিলে এখনই (শুধু `DEMO_MODE=true`)।
+`/api/cron?key=…` — ধাপ `flashSales`: সময় হওয়া ফ্ল্যাশ সেল চালু/বন্ধ (পছন্দের তালিকার "দাম কমেছে" নোটিফিকেশনের আগে)। ডেমোতে রাত ৩টার পরে দিনে একবার ডেমো রিসেট; `&demoReset=now` দিলে এখনই (শুধু `DEMO_MODE=true`)।
 
 দোকান: `/account/notifications` — কাস্টমারের নোটিফিকেশন, অফার চালু/বন্ধ, ফোনে পুশ চালু; `/sw.js` — service worker (শুধু পুশ, কোনো ক্যাশ নয়); `/manifest.webmanifest` — ওয়েব অ্যাপ ম্যানিফেস্ট।
 
@@ -135,6 +135,8 @@
 | `admin/alerts.ts` | `alertCount`, `openAlerts` (খুললে পড়া), `saveAlertSettingsAction` | স্টাফ / `settings:manage` | ✅ |
 | `notifications.ts` (কাস্টমার) | `myNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `setOffersOptOut`, `pushPublicKey`, `savePushSubscription` (শুধু চেনা পুশ সার্ভিস), `removePushSubscription` | লগইন করা কাস্টমার | ✅ |
 | `admin/notifications.ts` | `countAudience`, `sendBroadcast` (মিনিটে একবার), `saveCustomerNotifySettingsAction` | `notifications:send` / `settings:manage` | ✅ |
+| `admin/offers.ts` | `saveAnnouncementsAction`, `saveAutoOffersAction` (ডেমো অ্যাকাউন্টে সেভ হয় না), `createFlashSale` (একই পণ্য একই সময়ে দুটো সেলে নয়), `cancelFlashSaleAction` | `coupons:manage` | ✅ |
+| `checkout.ts` (কুপন) | `previewCoupon(code, phone)`, `checkoutCoupons(phone)` — "আপনার জন্য কুপন"; `placeOrder` দাম/ছাড় সার্ভারে আবার হিসাব (`quoteCheckout`) | সবাই | ✅ |
 | `admin/couriers.ts` | `createSettlement` (শর্তসহ আপডেট — দুবার নয়; কম এলে নোটিফিকেশন), `deleteSettlement` | `couriers:manage` | ✅ |
 | `admin/marketing.ts` | `saveMarketingSettings`, `sendTestMarketingEvent` | `settings:manage` | ✅ |
 | `admin/incomplete.ts` | `updateIncomplete`, `deleteIncomplete` | `orders:update` | ✅ |
@@ -171,6 +173,8 @@
 | `/admin/reports/profit-csv?month=` | লাভ-ক্ষতির CSV (Excel-এ বাংলা খোলে) |
 | `/admin/reports?tab=stock&view=` | স্টক: সারাংশ (কেনা ও বিক্রি দামে), কম স্টক ও কত আনবেন, শেষ, ৬০ দিন বিক্রি নেই |
 | `/forgot-password` | মোবাইল নম্বর বা ইমেইল দিয়ে কোড (SMS বা ইমেইলে), তারপর নতুন পাসওয়ার্ড |
+| `/admin/offers` | অফার ও ফ্ল্যাশ সেল — স্ক্রলিং অফার বার, কোড ছাড়া অফার (ফ্রি ডেলিভারি/ছাড়ের ধাপ), ফ্ল্যাশ সেল তৈরি/বাতিল (`coupons:manage`) |
+| `/admin/coupons` | কুপন — নতুন নিয়ম (শুরু, সর্বোচ্চ ছাড়, ফ্রি ডেলিভারি, একজন কতবার, প্রথম অর্ডার, ক্যাটাগরি/পণ্য, দোকানে দেখানো) আর প্রতিটার হিসাব |
 | `/admin/notifications` | কাস্টমার নোটিফিকেশন — অফার পাঠানো (সবাই/যারা কিনেছেন/পণ্য পছন্দে রেখেছেন, সাথে SMS), আগে পাঠানোর তালিকা, নিজে থেকে কোনগুলো যাবে (`notifications:send`) |
 | `/admin/couriers?courier=&view=` | কুরিয়ারের হিসাব — প্রতি কুরিয়ারের কার্ড (পথে / পাওনা / ফেরত আসছে / ফেরত এসেছে), তালিকা (view = transit, due, returning, returned), Steadfast ব্যালান্স (`couriers:manage`) |
 | `/admin/couriers/settle?courier=` | কুরিয়ারের টাকা বুঝে নেওয়া — অর্ডার বাছাই, চার্জ, পাওয়া টাকা, পার্থক্য |

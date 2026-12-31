@@ -263,3 +263,9 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `WishlistItem.lastPrice`, `lastInStock` — শেষ দেখা দাম/স্টক; চালুর সময় আগের সব পছন্দে এখনকার মান বসানো (প্রথম দিন একসাথে নোটিফিকেশন যায় না)
 - `Setting["customerNotify"]` — মালিক কোন ধরন নিজে থেকে পাঠাবেন; `Setting["push"]` — VAPID চাবি (private এনক্রিপ্ট করা)
 
+### migration — `20261231140000_offers_coupons_flash`
+- `CouponType` নতুন: `FREE_DELIVERY` (value ০)
+- `Coupon` নতুন: `startsAt`, `maxDiscount` (শুধু শতাংশে), `perCustomer` (একজন কতবার — ফোন বা অ্যাকাউন্ট ধরে), `firstOrderOnly`, `scope` (ALL / INCLUDE / EXCLUDE), `categoryIds[]` (উপ-ক্যাটাগরিসহ ধরে), `productIds[]`, `allowSaleItems` (ডিফল্ট হ্যাঁ), `isPublic` (দোকানে দেখায়), `note`; আগের কুপন আগের মতোই চলে
+- `FlashSale` — name, startsAt, endsAt, type (PERCENT/FIXED), value, productIds[], status (SCHEDULED → STARTING → ACTIVE → ENDING → ENDED, বা CANCELLED — শর্তসহ আপডেটে একবারই চালু/বন্ধ), `snapshot` (চালুর আগের পণ্য ও ভ্যারিয়েন্টের সেল দাম — শেষ হলে সেটাই ফেরে), createdById
+- `Product.flashSaleId` (সেল মুছলে null), `Product.flashEndsAt` — কার্ড/পণ্যের পাতার কাউন্টডাউন
+- `Setting["announcements"]` — স্ক্রলিং অফার বার (enabled, speed, bg, fg, items[]); `Setting["offers"]` — কোড ছাড়া অফার (freeDeliveryMin, tiers[])

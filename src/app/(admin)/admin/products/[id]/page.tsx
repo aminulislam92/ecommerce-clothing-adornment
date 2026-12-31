@@ -90,6 +90,15 @@ async function EditProduct({ params }: { params: PageProps<"/admin/products/[id]
 
   return (
     <div className="grid gap-6">
+      {product.flashSaleId ? (
+        <p
+          role="note"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
+          এই পণ্যে এখন ফ্ল্যাশ সেল চলছে — সেল দামের ঘরে সেলের দাম দেখাচ্ছে। সেল শেষ বা বাতিল হলে সেল দাম
+          আগের অবস্থায় ফিরবে, তাই সেল দাম বদলাতে চাইলে সেল শেষ হওয়ার পরে বদলান।
+        </p>
+      ) : null}
       <ProductForm productId={product.id} initial={initial} attributes={attributes} {...options} />
       <Suspense fallback={<Skeleton className="h-48 w-full" />}>
         <StockHistory productId={product.id} />

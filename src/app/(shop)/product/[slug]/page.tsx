@@ -4,7 +4,10 @@ import { JsonLd } from "@/components/shop/json-ld";
 import { absUrl, breadcrumbLd, plainText, siteOrigin } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { publicCouponsForProduct, settleFlashSales } from "@/lib/offers";
+import { FlashCountdown } from "@/components/shop/flash-countdown";
+import { ProductCoupons } from "@/components/shop/product-coupons";
 import { RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { getProduct, getRelated, getSite } from "@/lib/catalog";
 import { formatBDT } from "@/lib/format";
@@ -49,6 +52,7 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
   const { slug } = await params;
   const [p, site] = await Promise.all([getProduct(slug), getSite()]);
   if (!p) notFound();
+  after(() => settleFlashSales().catch(() => {}));
   const related = await getRelated(p.id, p.categoryId);
   const title = p.nameBn || p.name;
   const siteUrl = await siteOrigin();
@@ -139,6 +143,10 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
             </Suspense>
           </div>
 
+          {p.flashEndsAt && inStock ? (
+            <FlashCountdown endsAt={p.flashEndsAt} variant="banner" className="mt-5" />
+          ) : null}
+
           <div className="mt-6">
             {p.variants.length ? (
               <ProductPurchase
@@ -155,6 +163,15 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
               </p>
             )}
           </div>
+
+          <Suspense fallback={null}>
+            <CouponSlot
+              id={p.id}
+              categoryId={p.categoryId}
+              price={lowest}
+              regular={Math.max(...p.variants.map((v) => v.compareAt ?? v.price), lowest)}
+            />
+          </Suspense>
 
           <div className="mt-5">
             <ShareButtons url={`${siteUrl}/product/${p.slug}`} title={title} />
@@ -223,4 +240,9 @@ async function WishlistSlot({ productId }: { productId: string }) {
       }))
     : false;
   return <WishlistButton productId={productId} saved={saved} />;
+}
+
+async function CouponSlot(p: { id: string; categoryId: string; price: number; regular: number }) {
+  const coupons = await publicCouponsForProduct(p);
+  return <ProductCoupons coupons={coupons} />;
 }

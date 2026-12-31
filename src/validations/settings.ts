@@ -78,6 +78,12 @@ export const settingsSchema = z.object({
 
 export type SettingsInput = z.input<typeof settingsSchema>;
 
+const optNum = (max: number) =>
+  z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce.number().positive("০-এর বেশি দিন").max(max).optional(),
+  );
+
 export const couponSchema = z
   .object({
     code: z
@@ -85,18 +91,42 @@ export const couponSchema = z
       .trim()
       .toUpperCase()
       .regex(/^[A-Z0-9_-]{3,30}$/, "৩-৩০ অক্ষর: ইংরেজি অক্ষর, সংখ্যা, - বা _"),
-    type: z.enum(["PERCENT", "FIXED"]),
-    value: z.coerce.number().positive("০-এর বেশি দিন").max(1_000_000),
+    type: z.enum(["PERCENT", "FIXED", "FREE_DELIVERY"]),
+    value: z.coerce.number().min(0).max(1_000_000),
     minOrder: z.coerce.number().min(0).max(10_000_000),
     maxUses: z.coerce.number().int().min(1, "অন্তত ১").max(1_000_000).optional(),
+    startsAt: z.string().optional().or(z.literal("")),
     expiresAt: z.string().optional().or(z.literal("")),
     isActive: z.boolean(),
+    maxDiscount: optNum(1_000_000),
+    perCustomer: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : v),
+      z.coerce.number().int().min(1, "অন্তত ১").max(1000).optional(),
+    ),
+    firstOrderOnly: z.boolean().default(false),
+    scope: z.enum(["ALL", "INCLUDE", "EXCLUDE"]).default("ALL"),
+    categoryIds: z.array(z.string().max(40)).max(200).default([]),
+    productIds: z.array(z.string().max(40)).max(500).default([]),
+    allowSaleItems: z.boolean().default(true),
+    isPublic: z.boolean().default(false),
+    note: z.string().trim().max(120, "১২০ অক্ষরের মধ্যে").optional().or(z.literal("")),
   })
   .superRefine((v, ctx) => {
+    if (v.type !== "FREE_DELIVERY" && v.value <= 0)
+      ctx.addIssue({ code: "custom", path: ["value"], message: "০-এর বেশি দিন" });
     if (v.type === "PERCENT" && v.value > 90)
       ctx.addIssue({ code: "custom", path: ["value"], message: "শতাংশ ছাড় ৯০%-এর বেশি নয়" });
-    if (v.expiresAt && Number.isNaN(Date.parse(v.expiresAt)))
-      ctx.addIssue({ code: "custom", path: ["expiresAt"], message: "সঠিক তারিখ দিন" });
+    for (const k of ["startsAt", "expiresAt"] as const)
+      if (v[k] && Number.isNaN(Date.parse(v[k]!)))
+        ctx.addIssue({ code: "custom", path: [k], message: "সঠিক তারিখ দিন" });
+    if (v.startsAt && v.expiresAt && v.startsAt > v.expiresAt)
+      ctx.addIssue({ code: "custom", path: ["expiresAt"], message: "শুরুর তারিখের পরে দিন" });
+    if (v.scope !== "ALL" && !v.categoryIds.length && !v.productIds.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["scope"],
+        message: "অন্তত একটা ক্যাটাগরি বা পণ্য বাছুন",
+      });
   });
 
 export type CouponInput = z.input<typeof couponSchema>;

@@ -219,3 +219,25 @@
     break-after: page;
   }
 }
+
+/* স্ক্রলিং অফার বার — মাউস/ফোকাসে থামে */
+@keyframes ann-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.ann-move {
+  animation: ann-scroll linear infinite;
+}
+.ann-track:hover .ann-move,
+.ann-track:focus-within .ann-move {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ann-move {
+    animation: none;
+  }
+}

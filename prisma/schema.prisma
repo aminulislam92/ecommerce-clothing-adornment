@@ -70,6 +70,7 @@ enum PaymentStatus {
 enum CouponType {
   PERCENT
   FIXED
+  FREE_DELIVERY
 }
 
 // ───────────────────────── Users & Auth (Auth.js) ─────────────────────────
@@ -225,8 +226,12 @@ model Product {
   wishlist   WishlistItem[]
   attributes ProductAttribute[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  // ফ্ল্যাশ সেল চলাকালীন — কাউন্টডাউন আর শেষে আগের দাম ফেরানোর জন্য
+  flashSaleId String?
+  flashSale   FlashSale? @relation(fields: [flashSaleId], references: [id], onDelete: SetNull)
+  flashEndsAt DateTime?
 
   @@index([categoryId, isActive])
   @@index([isActive, createdAt])
@@ -541,6 +546,24 @@ model Coupon {
   isActive  Boolean    @default(true)
   orders    Order[]
   createdAt DateTime   @default(now())
+
+  // কুপন ২.০
+  startsAt       DateTime?
+  // শতাংশ ছাড়ে সর্বোচ্চ কত টাকা
+  maxDiscount    Decimal?  @db.Decimal(10, 2)
+  // একজন কাস্টমার (মোবাইল নম্বর ধরে) কতবার
+  perCustomer    Int?
+  firstOrderOnly Boolean   @default(false)
+  // ALL = সব পণ্যে, INCLUDE = শুধু নিচের ক্যাটাগরি/পণ্যে, EXCLUDE = এগুলো বাদে
+  scope          String    @default("ALL")
+  categoryIds    String[]  @default([])
+  productIds     String[]  @default([])
+  // আগে থেকে সেলে থাকা পণ্যেও চলবে কিনা
+  allowSaleItems Boolean   @default(true)
+  // দোকানে (পণ্যের পাতা, চেকআউট) দেখায় — না হলে শুধু যে কোড জানে
+  isPublic       Boolean   @default(false)
+  // কাস্টমারকে দেখানোর ছোট লেখা
+  note           String?
 }
 
 // ───────────────────────── Site settings (white-label) ─────────────────────────
@@ -1003,4 +1026,26 @@ model PushSubscription {
   lastUsedAt DateTime?
 
   @@index([userId])
+}
+
+// ফ্ল্যাশ সেল — শুরুর সময়ে পণ্যের সেল দাম বসে, শেষে আগের দাম ফেরে (ক্রন + দরকারমতো)
+model FlashSale {
+  id          String    @id @default(cuid())
+  name        String
+  startsAt    DateTime
+  endsAt      DateTime
+  // PERCENT বা FIXED (প্রতিটা পণ্যের নিয়মিত দাম থেকে)
+  type        String
+  value       Decimal   @db.Decimal(10, 2)
+  productIds  String[]
+  // SCHEDULED → ACTIVE → ENDED (অথবা CANCELLED)
+  status      String    @default("SCHEDULED")
+  // চালুর আগের সেল দাম — শেষে ফেরানোর জন্য
+  snapshot    Json?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  products    Product[]
+
+  @@index([status, startsAt])
+  @@index([status, endsAt])
 }

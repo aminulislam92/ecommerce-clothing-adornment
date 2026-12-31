@@ -1,3 +1,4 @@
+import { settleFlashSales } from "@/lib/offers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { cleanupCustomerNotifications, scanWishlist } from "@/lib/customer-notify";
 import { isCronKey } from "@/lib/cron-key";
@@ -33,6 +34,8 @@ async function run(req: NextRequest) {
   if (forceReset || (await demoResetDue()))
     await step("demoReset", () => resetDemo({ force: forceReset }));
   // পছন্দের পণ্যের দাম কমা / আবার স্টকে — কাস্টমারের বেলে; পুরনো নোটিফিকেশন মোছা
+  // ফ্ল্যাশ সেল আগে — দাম কমলে পছন্দের তালিকার নোটিফিকেশনও যায়
+  await step("flashSales", () => settleFlashSales());
   await step("wishlistWatch", () => scanWishlist());
   await step("notifCleanup", () => cleanupCustomerNotifications());
   const m = await getMarketing();

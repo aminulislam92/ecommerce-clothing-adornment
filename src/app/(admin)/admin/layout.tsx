@@ -30,6 +30,7 @@ const nav: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/expenses", label: "খরচ", permission: "expenses:manage" },
   { href: "/admin/customers", label: "কাস্টমার", permission: "customers:view" },
   { href: "/admin/coupons", label: "কুপন", permission: "coupons:manage" },
+  { href: "/admin/offers", label: "অফার ও ফ্ল্যাশ সেল", permission: "coupons:manage" },
   { href: "/admin/reports", label: "রিপোর্ট", permission: "reports:view" },
   { href: "/admin/pages", label: "পেজ ও নীতি", permission: "settings:manage" },
   { href: "/admin/users", label: "ইউজার", permission: "users:view" },
