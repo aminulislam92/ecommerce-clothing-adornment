@@ -4,10 +4,18 @@ import { imgAt } from "@/lib/image-src";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Banknote, CreditCard, Lock } from "lucide-react";
-import { placeOrder, previewCoupon, saveCheckoutDraft } from "@/actions/checkout";
+import { checkoutCoupons, placeOrder, previewCoupon, saveCheckoutDraft } from "@/actions/checkout";
 import { DISTRICTS, DIVISIONS, zoneFor } from "@/data/bd-districts";
 import { checkoutSchema, normalizePhone } from "@/validations/checkout";
-import { computeTotals, deliveryChargeFor, ZONE_LABEL, type DeliveryRates } from "@/lib/pricing";
+import {
+  autoOfferFor,
+  computeTotals,
+  deliveryChargeFor,
+  ZONE_LABEL,
+  type AutoOffers,
+  type DeliveryRates,
+} from "@/lib/pricing";
+import { OfferNudges } from "@/components/shop/offer-nudges";
 import { formatBDT } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -49,9 +57,11 @@ export function CheckoutForm({
   onlinePayment,
   addresses = [],
   loggedIn = false,
+  offers = null,
 }: {
   lines: Line[];
   rates: DeliveryRates;
+  offers?: AutoOffers | null;
   defaults: { name: string; phone: string };
   onlinePayment: boolean;
   addresses?: SavedAddress[];
@@ -95,7 +105,12 @@ export function CheckoutForm({
     setErrors({});
   }
   const [couponInput, setCouponInput] = useState("");
-  const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [coupon, setCoupon] = useState<{
+    code: string;
+    discount: number;
+    freeDelivery: boolean;
+  } | null>(null);
+  const [available, setAvailable] = useState<Awaited<ReturnType<typeof checkoutCoupons>>>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -106,15 +121,42 @@ export function CheckoutForm({
   const zone = district ? zoneFor(district, dhakaArea || undefined) : null;
   const needsDhakaArea = district === "Dhaka" && !dhakaArea;
   const delivery = zone && !needsDhakaArea ? deliveryChargeFor(zone, rates) : null;
-  const totals = computeTotals(subtotal, delivery ?? 0, coupon?.discount ?? 0);
+  // কোড ছাড়া অফার আর কুপনের মধ্যে বড় ছাড়টা; ফ্রি ডেলিভারি আলাদা (সার্ভারেও একই নিয়ম)
+  const auto = autoOfferFor(subtotal, offers);
+  const couponDiscount = coupon?.discount ?? 0;
+  const useAuto = auto.discount > 0 && auto.discount >= couponDiscount;
+  const freeDelivery = auto.freeDelivery || !!coupon?.freeDelivery;
+  const totals = computeTotals(
+    subtotal,
+    freeDelivery ? 0 : (delivery ?? 0),
+    Math.max(couponDiscount, auto.discount),
+  );
+  const phoneNow = () =>
+    (document.getElementById("phone") as HTMLInputElement | null)?.value ?? undefined;
 
-  function applyCoupon() {
+  // "আপনার জন্য কুপন" — খোলার সময় একবার, নম্বর দিলে আবার (একজন কতবার/প্রথম অর্ডার)
+  const loadCoupons = () => {
+    checkoutCoupons(phoneNow())
+      .then(setAvailable)
+      .catch(() => {});
+  };
+  useEffect(loadCoupons, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function applyCoupon(codeArg?: string) {
+    const code = codeArg ?? couponInput;
+    if (codeArg) setCouponInput(codeArg);
     startCoupon(async () => {
-      const res = await previewCoupon(couponInput);
+      const res = await previewCoupon(code, phoneNow());
       if (res.ok) {
-        setCoupon({ code: res.code, discount: res.discount });
+        setCoupon({ code: res.code, discount: res.discount, freeDelivery: res.freeDelivery });
         setErrors((e) => ({ ...e, couponCode: undefined }));
-        toast.success(`কুপন প্রয়োগ হয়েছে — ${formatBDT(res.discount)} ছাড়`);
+        toast.success(
+          res.beaten
+            ? "কোড ছাড়া অফারে এর চেয়ে বেশি ছাড় পাচ্ছেন — সেটাই থাকছে"
+            : res.discount
+              ? `কুপন প্রয়োগ হয়েছে — ${formatBDT(res.discount)} ছাড়`
+              : "কুপন প্রয়োগ হয়েছে — ফ্রি ডেলিভারি",
+        );
       } else {
         setCoupon(null);
         setErrors((e) => ({ ...e, couponCode: [res.error] }));
@@ -262,6 +304,7 @@ export function CheckoutForm({
                 className={cn("h-11", inputCls("phone"))}
                 aria-invalid={!!errors.phone}
                 aria-describedby={described("phone") ?? "phone-hint"}
+                onBlur={loadCoupons}
               />
               <p id="phone-hint" className="text-muted-foreground text-xs">
                 এই নম্বরে ফোন করে অর্ডার কনফার্ম করা হবে। অর্ডার শেষ করতে সমস্যা হলে সাহায্যের জন্যও ফোন
@@ -459,7 +502,7 @@ export function CheckoutForm({
             />
             <button
               type="button"
-              onClick={applyCoupon}
+              onClick={() => applyCoupon()}
               disabled={checkingCoupon || !couponInput}
               className="h-10 shrink-0 rounded-lg border px-3 text-sm font-medium disabled:opacity-50"
             >
@@ -467,7 +510,52 @@ export function CheckoutForm({
             </button>
           </div>
           <FieldError id="couponCode-error" errors={errors.couponCode} />
+          {available.length ? (
+            <div className="mt-1 grid gap-1.5" role="group" aria-label="আপনার জন্য কুপন">
+              <p className="text-sm font-medium">আপনার জন্য কুপন</p>
+              <ul className="grid gap-1.5">
+                {available.map((c) => (
+                  <li
+                    key={c.code}
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-sm",
+                      !c.ok && "opacity-70",
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <span className="font-mono font-semibold">{c.code}</span>{" "}
+                      <span className="text-muted-foreground">— {c.summary}</span>
+                      {c.reason ? (
+                        <span className="text-muted-foreground block text-xs">{c.reason}</span>
+                      ) : c.note ? (
+                        <span className="text-muted-foreground block text-xs">{c.note}</span>
+                      ) : null}
+                    </span>
+                    {c.ok ? (
+                      coupon?.code === c.code ? (
+                        <span className="shrink-0 text-xs font-medium text-emerald-700">
+                          লাগানো
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`${c.code} লাগান`}
+                          onClick={() => applyCoupon(c.code)}
+                          disabled={checkingCoupon}
+                          className="text-brand shrink-0 text-sm font-semibold"
+                        >
+                          লাগান
+                        </button>
+                      )
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
+
+        <OfferNudges nudges={auto.nudges} />
 
         <dl className="grid gap-1.5 border-t pt-3 text-sm">
           <div className="flex justify-between">
@@ -484,11 +572,22 @@ export function CheckoutForm({
             <dd>
               {delivery === null ? (
                 <span className="text-muted-foreground text-xs">জেলা বাছাই করুন</span>
+              ) : freeDelivery ? (
+                <span className="font-medium text-emerald-700">
+                  <s className="text-muted-foreground mr-1 font-normal">{formatBDT(delivery)}</s>
+                  ফ্রি
+                </span>
               ) : (
                 formatBDT(delivery)
               )}
             </dd>
           </div>
+          {useAuto ? (
+            <div className="flex justify-between text-emerald-700">
+              <dt>অফার ছাড় ({auto.label})</dt>
+              <dd>−{formatBDT(totals.discount)}</dd>
+            </div>
+          ) : null}
           {coupon ? (
             <div className="flex justify-between text-emerald-700">
               <dt>
@@ -500,8 +599,21 @@ export function CheckoutForm({
                 >
                   বাদ দিন
                 </button>
+                {useAuto && coupon.discount > 0 ? (
+                  <span className="text-muted-foreground block text-xs">
+                    অফারের ছাড় বেশি, তাই কুপনের ছাড় লাগেনি
+                  </span>
+                ) : null}
               </dt>
-              <dd>−{formatBDT(totals.discount)}</dd>
+              <dd>
+                {useAuto
+                  ? coupon.freeDelivery
+                    ? "ফ্রি ডেলিভারি"
+                    : "—"
+                  : coupon.discount
+                    ? `−${formatBDT(totals.discount)}`
+                    : "ফ্রি ডেলিভারি"}
+              </dd>
             </div>
           ) : null}
           <div className="flex justify-between border-t pt-2 text-base font-bold">

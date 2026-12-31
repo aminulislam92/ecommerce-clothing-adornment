@@ -6,6 +6,9 @@ import { getCartLines } from "@/lib/cart";
 import { formatBDT } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CartLineRow } from "@/components/shop/cart-line";
+import { OfferNudges } from "@/components/shop/offer-nudges";
+import { getAutoOffers } from "@/lib/offers";
+import { autoOfferFor } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "কার্ট", robots: { index: false } };
 
@@ -42,6 +45,7 @@ async function CartContent() {
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
   const count = lines.reduce((s, l) => s + l.quantity, 0);
+  const auto = autoOfferFor(subtotal, await getAutoOffers());
   const blocked = lines.some((l) => !l.available);
 
   return (
@@ -56,7 +60,18 @@ async function CartContent() {
           <span>সাবটোটাল ({count}টি)</span>
           <span className="font-semibold">{formatBDT(subtotal)}</span>
         </div>
-        <p className="text-muted-foreground text-xs">ডেলিভারি চার্জ চেকআউটে জেলা অনুযায়ী যোগ হবে।</p>
+        {auto.discount ? (
+          <div className="flex justify-between text-sm text-emerald-700">
+            <span>অফার ছাড় ({auto.label})</span>
+            <span>−{formatBDT(auto.discount)}</span>
+          </div>
+        ) : null}
+        <p className="text-muted-foreground text-xs">
+          {auto.freeDelivery
+            ? "এই অর্ডারে ডেলিভারি ফ্রি!"
+            : "ডেলিভারি চার্জ চেকআউটে জেলা অনুযায়ী যোগ হবে।"}
+        </p>
+        <OfferNudges nudges={auto.nudges} />
         {blocked ? (
           <p className="text-destructive text-sm" role="alert">
             স্টক শেষ হওয়া পণ্য সরিয়ে বা পরিমাণ কমিয়ে তারপর অর্ডার করুন।

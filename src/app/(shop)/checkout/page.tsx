@@ -8,6 +8,7 @@ import { getIntegrations, isOnlinePaymentOn } from "@/lib/integrations";
 import { listAddresses } from "@/lib/addresses";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckoutForm } from "@/components/shop/checkout-form";
+import { getAutoOffers } from "@/lib/offers";
 
 export const metadata: Metadata = { title: "চেকআউট", robots: { index: false } };
 
@@ -31,7 +32,11 @@ async function CheckoutContent() {
   const lines = await getCartLines();
   if (lines.length === 0 || lines.some((l) => !l.available)) redirect("/cart");
   const site = await getSite();
-  const [user, integrations] = await Promise.all([getCurrentUser(), getIntegrations()]);
+  const [user, integrations, offers] = await Promise.all([
+    getCurrentUser(),
+    getIntegrations(),
+    getAutoOffers(),
+  ]);
   const addresses = user ? await listAddresses(user.id) : [];
   return (
     <CheckoutForm
@@ -53,6 +58,7 @@ async function CheckoutContent() {
       onlinePayment={isOnlinePaymentOn(integrations)}
       addresses={addresses}
       loggedIn={!!user}
+      offers={offers}
     />
   );
 }

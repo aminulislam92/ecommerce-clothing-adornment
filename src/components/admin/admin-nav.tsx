@@ -26,6 +26,7 @@ import {
   Megaphone,
   UserCog,
   Users,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -46,6 +47,7 @@ const ICONS = {
   "/admin/expenses": Wallet,
   "/admin/customers": Users,
   "/admin/coupons": Tag,
+  "/admin/offers": Zap,
   "/admin/reports": BarChart3,
   "/admin/users": UserCog,
   "/admin/profile": CircleUserRound,

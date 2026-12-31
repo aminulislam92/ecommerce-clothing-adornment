@@ -14,9 +14,12 @@ async function allowed() {
 }
 const idSchema = z.string().min(1).max(40);
 
-// তারিখ ঘরে শুধু দিন — সেই দিনের রাত ১১:৫৯ (বাংলাদেশ সময়) পর্যন্ত কুপন চলে
+// তারিখ ঘরে শুধু দিন — শুরু সেই দিনের ভোর ১২টা, শেষ রাত ১১:৫৯ (বাংলাদেশ সময়)
 function endOfDayDhaka(date: string) {
   return new Date(`${date.slice(0, 10)}T23:59:59+06:00`);
+}
+function startOfDayDhaka(date: string) {
+  return new Date(`${date.slice(0, 10)}T00:00:00+06:00`);
 }
 
 export async function saveCoupon(id: string | null, input: CouponInput): Promise<ActionResult> {
@@ -28,11 +31,21 @@ export async function saveCoupon(id: string | null, input: CouponInput): Promise
   const data = {
     code: d.code,
     type: d.type,
-    value: d.value,
     minOrder: d.minOrder,
     maxUses: d.maxUses ?? null,
     expiresAt: d.expiresAt ? endOfDayDhaka(d.expiresAt) : null,
+    startsAt: d.startsAt ? startOfDayDhaka(d.startsAt) : null,
     isActive: d.isActive,
+    maxDiscount: d.type === "PERCENT" ? (d.maxDiscount ?? null) : null,
+    perCustomer: d.perCustomer ?? null,
+    firstOrderOnly: d.firstOrderOnly,
+    scope: d.scope,
+    categoryIds: d.scope === "ALL" ? [] : d.categoryIds,
+    productIds: d.scope === "ALL" ? [] : d.productIds,
+    allowSaleItems: d.allowSaleItems,
+    isPublic: d.isPublic,
+    note: d.note || null,
+    value: d.type === "FREE_DELIVERY" ? 0 : d.value,
   };
   const clash = await prisma.coupon.findFirst({
     where: { code: d.code, NOT: id ? { id } : undefined },

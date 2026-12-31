@@ -43,6 +43,7 @@ export type ProductCard = {
   image: string | null;
   inStock: boolean;
   categoryId: string;
+  flashEndsAt?: string | null; // ফ্ল্যাশ সেল চললে কখন শেষ (ISO)
 };
 
 export type CategoryNode = {
@@ -174,6 +175,7 @@ const cardSelect = {
   maxPrice: true,
   totalStock: true,
   categoryId: true,
+  flashEndsAt: true,
   images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
 } satisfies Prisma.ProductSelect;
 
@@ -197,6 +199,7 @@ function toCard(p: CardRow): ProductCard {
     image: p.images[0]?.url ?? null,
     inStock: p.totalStock > 0,
     categoryId: p.categoryId,
+    flashEndsAt: p.flashEndsAt?.toISOString() ?? null,
   };
 }
 
@@ -205,7 +208,7 @@ export async function getHomeData() {
   cacheTag("catalog");
   cacheLife("hours");
   const active = { isActive: true } satisfies Prisma.ProductWhereInput;
-  const [featured, latest, onSale] = await Promise.all([
+  const [featured, latest, onSale, flash] = await Promise.all([
     prisma.product.findMany({
       where: { ...active, isFeatured: true },
       orderBy: { createdAt: "desc" },
@@ -224,8 +227,22 @@ export async function getHomeData() {
       take: 10,
       select: cardSelect,
     }),
+    // ফ্ল্যাশ সেল চলা পণ্য — আগে শেষ হবে যেগুলো, সেগুলো আগে
+    prisma.product.findMany({
+      where: { ...active, flashSaleId: { not: null } },
+      orderBy: [{ flashEndsAt: "asc" }, { totalStock: "desc" }],
+      take: 12,
+      select: cardSelect,
+    }),
   ]);
-  return { featured: featured.map(toCard), latest: latest.map(toCard), onSale: onSale.map(toCard) };
+  // সেল চললে ক্যাশ কম সময় — শেষ হলে দাম তাড়াতাড়ি ফেরে
+  if (flash.length) cacheLife("minutes");
+  return {
+    featured: featured.map(toCard),
+    latest: latest.map(toCard),
+    onSale: onSale.map(toCard),
+    flash: flash.map(toCard),
+  };
 }
 
 // ক্যাটাগরির ছবি না থাকলে সেই ক্যাটাগরির প্রথম পণ্যের ছবি
@@ -461,6 +478,7 @@ export async function getProduct(slug: string) {
     },
   });
   if (!p) return null;
+  if (p.flashEndsAt) cacheLife("minutes");
   const base = Number(p.basePrice);
   const category = await getCategoryBySlug(p.category.slug);
   // শুধু চালু ভ্যারিয়েন্টে থাকা মানগুলো, মানের ক্রমে
@@ -488,6 +506,7 @@ export async function getProduct(slug: string) {
     brand: p.brand,
     categoryPath: category?.path ?? [],
     categoryId: p.categoryId,
+    flashEndsAt: p.flashEndsAt?.toISOString() ?? null,
     attributes: attributes.filter((a) => a.values.length > 0),
     variants: p.variants.map((v) => {
       const price = unitPrice(v, p);

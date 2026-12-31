@@ -8,6 +8,7 @@ import {
   SiteHeader,
 } from "@/components/shop/site-chrome";
 import { DemoBanner } from "@/components/demo-banner";
+import { AnnouncementBar } from "@/components/shop/announcement-bar";
 import { Tracking } from "@/components/shop/tracking";
 import { WishlistProvider, WishlistSync } from "@/components/shop/wishlist-store";
 import { getMarketingPublic } from "@/lib/marketing";
@@ -22,6 +23,9 @@ export default function ShopLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={null}>
           <DemoBanner />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AnnouncementBar />
         </Suspense>
         <Suspense fallback={null}>
           <BrandStyle />

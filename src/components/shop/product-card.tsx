@@ -4,6 +4,7 @@ import type { ProductCard as Card } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { DiscountTag, Price } from "@/components/shop/price";
 import { CardHeart } from "@/components/shop/wishlist-button";
+import { FlashCountdown } from "@/components/shop/flash-countdown";
 
 export function ProductCard({
   product,
@@ -42,6 +43,9 @@ export function ProductCard({
           ) : null}
           {product.discount && product.inStock ? (
             <DiscountTag percent={product.discount} className="absolute top-3 right-0" />
+          ) : null}
+          {product.flashEndsAt && product.inStock ? (
+            <FlashCountdown endsAt={product.flashEndsAt} className="absolute bottom-2 left-2" />
           ) : null}
           {!product.inStock ? (
             <span className="bg-background/90 absolute inset-x-3 bottom-3 rounded-md py-1 text-center text-sm font-medium">
