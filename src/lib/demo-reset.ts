@@ -1,3 +1,4 @@
+import { settleFlashSales } from "@/lib/offers";
 import { spawn } from "node:child_process";
 import { access, readdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -111,6 +112,8 @@ export async function resetDemo(opts: { force?: boolean } = {}) {
   ]);
   const removed = await cleanUploads(keepSettings);
   const seed = await runSeed();
+  // seed-এর ফ্ল্যাশ সেল এখনই চালু — নইলে প্রথম ভিজিটরের পরে দেখাত
+  if (seed.ok) await settleFlashSales().catch(() => {});
   await prisma.setting.update({
     where: { key: KEY },
     data: {

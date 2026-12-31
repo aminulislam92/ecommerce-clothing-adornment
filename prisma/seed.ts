@@ -207,8 +207,24 @@ async function seedCatalog() {
 // ডেমো কুপন — চেকআউটে দেখানোর জন্য (আগে থাকলে ব্যবহারের হিসাব ঠিক থাকে)
 async function seedCoupons() {
   const coupons = [
-    { code: "EID10", type: "PERCENT" as const, value: 10, minOrder: 1500 },
+    {
+      code: "EID10",
+      type: "PERCENT" as const,
+      value: 10,
+      minOrder: 1500,
+      maxDiscount: 300,
+      isPublic: true,
+      note: "ঈদ উপলক্ষে সব পণ্যে",
+    },
     { code: "WELCOME100", type: "FIXED" as const, value: 100, minOrder: 1000 },
+    {
+      code: "FREESHIP",
+      type: "FREE_DELIVERY" as const,
+      value: 0,
+      minOrder: 2500,
+      isPublic: true,
+      note: "৳২৫০০+ অর্ডারে",
+    },
   ];
   for (const c of coupons) {
     await prisma.coupon.upsert({ where: { code: c.code }, create: c, update: {} });
@@ -552,6 +568,77 @@ async function seedOrders() {
   return plan.length;
 }
 
+// ডেমোতে অফার দেখানোর জন্য — উপরের চলমান অফার বার আর একটা চলতি ফ্ল্যাশ সেল।
+// আগে থাকলে বদলায় না (অফার বার মালিকের সেটিংস; সেল চললে নতুন নয়)।
+async function seedOffers() {
+  const ann = await prisma.setting.findUnique({ where: { key: "announcements" } });
+  if (!ann)
+    await prisma.setting.create({
+      data: {
+        key: "announcements",
+        value: {
+          enabled: true,
+          speed: 30,
+          bg: "#111827",
+          fg: "#ffffff",
+          items: [
+            {
+              id: "demo1",
+              text: "ঈদ অফার — ৳১৫০০+ কেনাকাটায় ১০% ছাড়",
+              href: "/products",
+              code: "EID10",
+              startsAt: null,
+              endsAt: null,
+              isActive: true,
+            },
+            {
+              id: "demo2",
+              text: "৳২৫০০+ অর্ডারে ফ্রি ডেলিভারি",
+              href: null,
+              code: "FREESHIP",
+              startsAt: null,
+              endsAt: null,
+              isActive: true,
+            },
+            {
+              id: "demo3",
+              text: "⚡ ফ্ল্যাশ সেল চলছে — দেখুন",
+              href: "/",
+              code: null,
+              startsAt: null,
+              endsAt: null,
+              isActive: true,
+            },
+          ],
+        },
+      },
+    });
+  const live = await prisma.flashSale.count({
+    where: { status: { in: ["SCHEDULED", "STARTING", "ACTIVE"] } },
+  });
+  if (live) return;
+  const products = await prisma.product.findMany({
+    where: { isActive: true, salePrice: null, flashSaleId: null, totalStock: { gt: 0 } },
+    orderBy: { createdAt: "asc" },
+    take: 5,
+    select: { id: true },
+  });
+  if (!products.length) return;
+  const admin = await prisma.user.findFirst({ where: { email: "admin@demo.com" } });
+  // এখন থেকে ৩ দিন — সময় হলে দোকানের পাতা/ক্রন নিজে চালু করে
+  await prisma.flashSale.create({
+    data: {
+      name: "ডেমো ফ্ল্যাশ সেল",
+      startsAt: new Date(),
+      endsAt: new Date(Date.now() + 3 * 24 * 3600 * 1000),
+      type: "PERCENT",
+      value: 15,
+      productIds: products.map((p) => p.id),
+      createdById: admin?.id ?? null,
+    },
+  });
+}
+
 async function main() {
   await seedUsers();
   await seedSettings();
@@ -562,8 +649,9 @@ async function main() {
   await seedBusiness();
   const orders = await seedOrders();
   if (orders) console.log(`   ${orders}টি নমুনা অর্ডার`);
+  await seedOffers();
   console.log(
-    `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234) · কুপন EID10, WELCOME100`,
+    `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234) · কুপন EID10, WELCOME100, FREESHIP`,
   );
 }
 
