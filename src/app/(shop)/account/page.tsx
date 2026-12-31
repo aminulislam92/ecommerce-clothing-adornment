@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Heart, MapPin, UserRound } from "lucide-react";
+import { Bell, Heart, MapPin, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/dal";
 import { isStaff } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -62,6 +62,12 @@ async function AccountDetails() {
             className="hover:border-foreground/30 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium"
           >
             <MapPin className="text-brand size-4" /> আমার ঠিকানা
+          </Link>
+          <Link
+            href="/account/notifications"
+            className="hover:border-foreground/30 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium"
+          >
+            <Bell className="text-brand size-4" /> নোটিফিকেশন
           </Link>
         </nav>
         <div className="flex gap-2">

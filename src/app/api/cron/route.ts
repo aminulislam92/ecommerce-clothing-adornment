@@ -1,4 +1,5 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
+import { cleanupCustomerNotifications, scanWishlist } from "@/lib/customer-notify";
 import { isCronKey } from "@/lib/cron-key";
 import { getMarketing } from "@/lib/marketing";
 import { cleanupIncomplete, scanAbandonedCarts, sendRecoverySms } from "@/lib/recovery";
@@ -31,6 +32,9 @@ async function run(req: NextRequest) {
   const forceReset = req.nextUrl.searchParams.get("demoReset") === "now";
   if (forceReset || (await demoResetDue()))
     await step("demoReset", () => resetDemo({ force: forceReset }));
+  // পছন্দের পণ্যের দাম কমা / আবার স্টকে — কাস্টমারের বেলে; পুরনো নোটিফিকেশন মোছা
+  await step("wishlistWatch", () => scanWishlist());
+  await step("notifCleanup", () => cleanupCustomerNotifications());
   const m = await getMarketing();
   await step("expiredOnline", () => expireUnpaidOnline());
   await step("abandonedCarts", () => scanAbandonedCarts(m.recovery.delayMinutes));

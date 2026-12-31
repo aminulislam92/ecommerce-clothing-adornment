@@ -25,6 +25,7 @@ const PERMISSIONS = {
   "reports:profit": ["MANAGER", "ADMIN"],
   // কুরিয়ারের পাওনা, টাকা বুঝে নেওয়া
   "couriers:manage": ["MANAGER", "ADMIN"],
+  "notifications:send": ["MANAGER", "ADMIN"],
 } as const satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -55,6 +56,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "expenses:manage": "খরচ",
   "reports:profit": "লাভ-ক্ষতি",
   "couriers:manage": "কুরিয়ারের হিসাব",
+  "notifications:send": "কাস্টমারকে নোটিফিকেশন",
 };
 
 export function permissionsFor(role: Role): Permission[] {

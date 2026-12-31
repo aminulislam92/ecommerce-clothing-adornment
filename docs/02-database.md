@@ -254,3 +254,12 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - index `[courierName, status, settlementId]`
 - `AlertKind` নতুন: COURIER_DUE, RETURN_NOT_RECEIVED, RETURN_RATE, SETTLEMENT_SHORT; `Setting["alerts"]` নতুন সীমা: courierDueDays (৭), courierDueAmount (৳৫০,০০০, অন্তত ৳১,০০০), returnStuckDays (৭), returnRate (৩০%)
 - লাভ-ক্ষতিতে কুরিয়ারের চার্জ = এই মাসে বুঝে নেওয়ার deliveryFee + codFee
+
+### migration — `20261231060000_customer_notifications`
+- `CustomerNotification` — কাস্টমারের বেল: kind (ORDER_STATUS, PAYMENT, PRICE_DROP, BACK_IN_STOCK, SECURITY, OFFER), title, body, href, `refKey` (`@@unique([userId, refKey])` — একই ঘটনা দুবার নয়, যেমন `order:<id>:SHIPPED`, `price:<productId>:<দাম>`, `offer:<broadcastId>`), readAt, broadcastId; ৯০ দিনের পুরনো ক্রনে মোছা
+- `NotificationBroadcast` — মালিকের পাঠানো অফার: audience (ALL / BUYERS / WISHLIST), productId, sentCount, smsCount; খুলেছেন = নোটিফিকেশনের readAt গুনে
+- `PushSubscription` — ফোন/ব্রাউজারের পুশ: endpoint (ইউনিক), p256dh, auth; ৪০৪/৪১০ এলে মোছা
+- `User.offersOptOut` — অফার বন্ধ
+- `WishlistItem.lastPrice`, `lastInStock` — শেষ দেখা দাম/স্টক; চালুর সময় আগের সব পছন্দে এখনকার মান বসানো (প্রথম দিন একসাথে নোটিফিকেশন যায় না)
+- `Setting["customerNotify"]` — মালিক কোন ধরন নিজে থেকে পাঠাবেন; `Setting["push"]` — VAPID চাবি (private এনক্রিপ্ট করা)
+

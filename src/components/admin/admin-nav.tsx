@@ -23,6 +23,7 @@ import {
   Tags,
   Undo2,
   Truck,
+  Megaphone,
   UserCog,
   Users,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const ICONS = {
   "/admin/orders": ShoppingBag,
   "/admin/returns": Undo2,
   "/admin/couriers": Truck,
+  "/admin/notifications": Megaphone,
   "/admin/products": Boxes,
   "/admin/categories": FolderTree,
   "/admin/attributes": SlidersHorizontal,
