@@ -44,6 +44,8 @@ export type ProductCard = {
   inStock: boolean;
   categoryId: string;
   flashEndsAt?: string | null; // ফ্ল্যাশ সেল চললে কখন শেষ (ISO)
+  // কার্ডের কার্ট বোতাম: একটাই ভ্যারিয়েন্ট (স্টকে) হলে সেটা — চাপলেই কার্টে; না হলে সাইজ/রং বাছাই
+  quickVariantId?: string | null;
 };
 
 export type CategoryNode = {
@@ -177,6 +179,7 @@ export const cardSelect = {
   categoryId: true,
   flashEndsAt: true,
   images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
+  variants: { where: { isActive: true }, select: { id: true, stock: true }, take: 2 },
 } satisfies Prisma.ProductSelect;
 
 type CardRow = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
@@ -200,6 +203,7 @@ export function toCard(p: CardRow): ProductCard {
     inStock: p.totalStock > 0,
     categoryId: p.categoryId,
     flashEndsAt: p.flashEndsAt?.toISOString() ?? null,
+    quickVariantId: p.variants.length === 1 && p.variants[0].stock > 0 ? p.variants[0].id : null,
   };
 }
 

@@ -5,16 +5,20 @@ import { cn } from "@/lib/utils";
 import { DiscountTag, Price } from "@/components/shop/price";
 import { CardHeart } from "@/components/shop/wishlist-button";
 import { FlashCountdown } from "@/components/shop/flash-countdown";
+import { CardCartButton } from "@/components/shop/card-cart-button";
 
 export function ProductCard({
   product,
   className,
   heart = true,
+  cart = true,
 }: {
   product: Card;
   className?: string;
   /** কোণে ♡ বোতাম — পছন্দের তালিকার পেজে বন্ধ (সেখানে সরানোর বোতাম আছে) */
   heart?: boolean;
+  /** ছবির কোণে কার্টে যোগ করার বোতাম */
+  cart?: boolean;
 }) {
   const title = product.nameBn || product.name;
   return (
@@ -63,6 +67,19 @@ export function ProductCard({
           />
         </div>
       </Link>
+      {cart && product.inStock ? (
+        // ছবির মাপের স্বচ্ছ স্তর — বোতাম লিংকের বাইরে (লিংকের ভেতরে বোতাম রাখা যায় না)
+        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5]">
+          <div className="pointer-events-auto absolute right-2 bottom-2">
+            <CardCartButton
+              slug={product.slug}
+              title={title}
+              price={product.price}
+              quickVariantId={product.quickVariantId ?? null}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
