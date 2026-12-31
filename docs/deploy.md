@@ -137,6 +137,13 @@ DATABASE_URL="postgresql://..." ADMIN_NAME="আমিনুল" ADMIN_PHONE=01XX
 - [ ] `https://দোকান/robots.txt` আর `/sitemap.xml` খোলে (ক্লায়েন্টে; ডেমোতে robots-এ সব বন্ধ)
 - [ ] PageSpeed Insights (pagespeed.web.dev)-এ হোম আর একটা পণ্যের পাতা — মোবাইল
 
+### ৪.০ ফোনে পুশ নোটিফিকেশন
+
+- আলাদা কিছু সেট করতে হয় না — প্রথমবার দরকার হলে VAPID চাবি নিজে বানিয়ে সেটিংসে (এনক্রিপ্ট করে) রাখে। চাইলে env-এ `VAPID_PUBLIC_KEY` আর `VAPID_PRIVATE_KEY`।
+- সাইট https-এ হতে হবে (cPanel-এর SSL থাকলেই হয়)। `NEXT_PUBLIC_SITE_URL` https দিয়ে দিন।
+- কাস্টমার নিজে অ্যাকাউন্ট → নোটিফিকেশন → "ফোনে নোটিফিকেশন — চালু করুন" চাপেন। Android/কম্পিউটারের Chrome-এ সাথে সাথে চলে; iPhone-এ আগে Safari → Share → Add to Home Screen, তারপর হোম স্ক্রিন থেকে খুলে চালু।
+- চাবি বদলালে (বা সেটিংস থেকে মুছলে) আগের সব কাস্টমারকে আবার চালু করতে হবে — তাই চাবি বদলাবেন না।
+
 ### ৪.১ Google Search Console (প্রতিটা ক্লায়েন্টের দোকানে একবার)
 
 1. search.google.com/search-console → **Add property** → **URL prefix** → `https://দোকান.com`

@@ -75,17 +75,21 @@ enum CouponType {
 // ───────────────────────── Users & Auth (Auth.js) ─────────────────────────
 
 model User {
-  id                String    @id @default(cuid())
+  id                String                 @id @default(cuid())
   name              String?
-  email             String?   @unique
-  phone             String?   @unique
+  email             String?                @unique
+  phone             String?                @unique
   emailVerified     DateTime?
   image             String?
   // ঘণ্টা আইকন: এর পরের নোটিফিকেশনগুলো "না-পড়া"
   alertsReadAt      DateTime?
+  // কাস্টমার অফার/খবরের নোটিফিকেশন বন্ধ রেখেছেন (অর্ডার/নিরাপত্তার গুলো বন্ধ হয় না)
+  offersOptOut      Boolean                @default(false)
+  notifications     CustomerNotification[]
+  pushSubscriptions PushSubscription[]
   passwordHash      String?
-  role              Role      @default(CUSTOMER)
-  isBlocked         Boolean   @default(false)
+  role              Role                   @default(CUSTOMER)
+  isBlocked         Boolean                @default(false)
   // বদলালে আগের সব লগইন বাতিল (পাসওয়ার্ড/নম্বর বদল, জোর করে লগআউট) — অনুমান করা যায় না এমন এলোমেলো লেখা
   sessionKey        String?
   lastLoginAt       DateTime?
@@ -246,7 +250,7 @@ model ProductVariant {
   stock      Int      @default(0)
   lowStockAt Int? // এর নিচে নামলে "কম স্টক" — খালি হলে দোকানের সাধারণ সীমা
   // কোন সতর্কতা দেওয়া হয়েছে: ০ = না, ১ = কম, ২ = শেষ — স্টক বাড়লে আবার ০
-  stockAlert Int     @default(0)
+  stockAlert Int      @default(0)
   weight     Int? // গ্রাম — কুরিয়ারের জন্য
   image      String? // এই ভ্যারিয়েন্ট বাছাই করলে যে ছবি দেখাবে
   isActive   Boolean  @default(true)
@@ -346,11 +350,14 @@ model Review {
 }
 
 model WishlistItem {
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  // শেষবার দেখা সবচেয়ে কম দাম আর স্টক — কমলে/ফিরলে কাস্টমারকে জানানো (ক্রন মিলিয়ে দেখে)
+  lastPrice   Decimal? @db.Decimal(10, 2)
+  lastInStock Boolean?
 
   @@id([userId, productId])
 }
@@ -410,9 +417,9 @@ model Order {
   courierUpdatedAt     DateTime?
 
   // ফেসবুক/ফোনের অর্ডারে অনেকে ডেলিভারি চার্জ বা পুরো টাকা আগে বিকাশে পাঠান
-  advancePaid  Decimal @default(0) @db.Decimal(10, 2)
+  advancePaid  Decimal            @default(0) @db.Decimal(10, 2)
   // কুরিয়ার ফেরত দিলে তাদের চার্জ — দোকানের ক্ষতি, লাভ-ক্ষতিতে যায়
-  returnCharge Decimal @default(0) @db.Decimal(10, 2)
+  returnCharge Decimal            @default(0) @db.Decimal(10, 2)
   // লাভ-ক্ষতিতে কোন মাসের বিক্রি — ডেলিভারি/ফেরতের দিন
   deliveredAt  DateTime?
   returnedAt   DateTime?
@@ -425,7 +432,7 @@ model Order {
   settledAt    DateTime?
   // ম্যানুয়াল অর্ডার কে তুলেছেন (ওয়েবসাইটের অর্ডারে খালি)
   createdById  String?
-  createdBy    User?   @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy    User?              @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   items         OrderItem[]
   payments      Payment[]
@@ -936,4 +943,64 @@ model CourierSettlement {
   orders      Order[]
 
   @@index([courier, date])
+}
+
+enum CustomerNotifKind {
+  ORDER_STATUS
+  PAYMENT
+  PRICE_DROP
+  BACK_IN_STOCK
+  SECURITY
+  OFFER
+}
+
+// কাস্টমারের বেলের নোটিফিকেশন (দোকানের দিকে)
+model CustomerNotification {
+  id          String                 @id @default(cuid())
+  userId      String
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        CustomerNotifKind
+  title       String
+  body        String
+  href        String?
+  // একই ঘটনা একজনকে দুবার নয় — যেমন "order:<id>:SHIPPED"
+  refKey      String
+  readAt      DateTime?
+  broadcastId String?
+  broadcast   NotificationBroadcast? @relation(fields: [broadcastId], references: [id], onDelete: SetNull)
+  createdAt   DateTime               @default(now())
+
+  @@unique([userId, refKey])
+  @@index([userId, readAt])
+  @@index([createdAt])
+}
+
+// মালিকের পাঠানো অফার/খবর
+model NotificationBroadcast {
+  id            String                 @id @default(cuid())
+  title         String
+  body          String
+  href          String?
+  audience      String // ALL | BUYERS | WISHLIST
+  productId     String?
+  sentCount     Int                    @default(0)
+  smsCount      Int                    @default(0)
+  createdById   String?
+  createdAt     DateTime               @default(now())
+  notifications CustomerNotification[]
+}
+
+// ফোন/ব্রাউজারের পুশ নোটিফিকেশন (Web Push)
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
 }

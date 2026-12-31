@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyOrder } from "@/lib/customer-notify";
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -218,6 +219,7 @@ export async function recordRefund(returnId: string, input: unknown): Promise<Ac
     }),
   ]);
   refresh();
+  await notifyOrder(ret.orderId, "REFUNDED", { amount: p.data.amount }).catch(() => 0);
   return { ok: true, message: `৳${p.data.amount.toLocaleString("bn-BD")} টাকা ফেরত লেখা হয়েছে` };
 }
 

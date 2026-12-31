@@ -1,5 +1,6 @@
 "use server";
 
+import { notifySecurity } from "@/lib/customer-notify";
 import { createHash, randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { refresh } from "next/cache";
@@ -56,9 +57,10 @@ async function passwordOk(hash: string | null, password: string, userId: string)
 
 /** নিরাপত্তার খবর — নম্বরে SMS, আর যাচাই করা ইমেইল থাকলে সেখানেও */
 async function securityNotice(
-  to: { phone: string | null; email?: string | null; emailVerified?: Date | null },
+  to: { id: string; phone: string | null; email?: string | null; emailVerified?: Date | null },
   text: string,
 ) {
+  await notifySecurity(to.id, text).catch(() => 0);
   const site = await getSite();
   const full = `${text} আপনি না করে থাকলে এখনই দোকানে যোগাযোগ করুন।`;
   if (to.phone)

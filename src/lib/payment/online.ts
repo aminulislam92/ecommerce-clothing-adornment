@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { notifyOrder } from "@/lib/customer-notify";
 import { raiseAlert } from "@/lib/alerts";
 import { headers } from "next/headers";
 import { after } from "next/server";
@@ -167,6 +168,7 @@ export async function confirmPayment(tranId: string, valId: string): Promise<Con
   if (!outcome) return { ok: true, orderNumber }; // অন্য কলব্যাক আগেই করেছে
 
   const { order, next, paid } = outcome;
+  await notifyOrder(payment.orderId, "PAID", { amount: Number(payment.amount) }).catch(() => 0);
   await raiseAlert({
     kind: "ONLINE_PAYMENT",
     title: `অনলাইনে ${formatBDT(payment.amount)} এসেছে — ${orderNumber}`,
@@ -220,7 +222,7 @@ export async function failPayment(
     where: { id: payment.id, status: "UNPAID" },
     data: { status: "FAILED", rawResponse: raw as object },
   });
-  if (changed.count)
+  if (changed.count) {
     await prisma.orderActivity.create({
       data: {
         orderId: payment.orderId,
@@ -228,6 +230,9 @@ export async function failPayment(
         message: cancelled ? "কাস্টমার অনলাইন পেমেন্ট বাতিল করেছেন" : "অনলাইন পেমেন্ট ব্যর্থ হয়েছে",
       },
     });
+    // নিজে বাতিল করলে জানানোর দরকার নেই
+    if (!cancelled) await notifyOrder(payment.orderId, "PAYMENT_FAILED").catch(() => 0);
+  }
   return payment.order.orderNumber;
 }
 

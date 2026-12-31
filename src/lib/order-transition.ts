@@ -1,4 +1,5 @@
 import { revalidateTag, updateTag } from "next/cache";
+import { notifyOrder } from "@/lib/customer-notify";
 import { after } from "next/server";
 import { sendOrderEvent } from "@/lib/order-events";
 import type { OrderStatus } from "@/generated/prisma/enums";
@@ -93,6 +94,16 @@ export async function transitionOrder(opts: {
       void sendOrderEvent(order.id, "delivered");
     }
   }
+
+  // কাস্টমারের বেলে (আর ফোনে পুশ) — SMS না গেলেও (silent) এটা যায়
+  if (
+    opts.next === "CONFIRMED" ||
+    opts.next === "SHIPPED" ||
+    opts.next === "DELIVERED" ||
+    opts.next === "CANCELLED" ||
+    opts.next === "RETURNED"
+  )
+    await notifyOrder(order.id, opts.next).catch(() => 0);
 
   if (!opts.silent) {
     const due = Math.max(0, Number(order.total) - Number(order.advancePaid));
