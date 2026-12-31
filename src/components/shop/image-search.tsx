@@ -210,7 +210,7 @@ export function ImageSearchButton({ className }: { className?: string }) {
             >
               {state.products.map((p) => (
                 <li key={p.id} onClick={() => setOpen(false)}>
-                  <ProductCard product={p} heart={false} />
+                  <ProductCard product={p} heart={false} cart={false} />
                 </li>
               ))}
             </ul>
