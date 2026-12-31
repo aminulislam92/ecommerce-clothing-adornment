@@ -6,6 +6,7 @@ import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { safeCallbackUrl } from "@/lib/safe-redirect";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { loginSchema, registerSchema } from "@/validations/auth";
 
 export type FormState = {
@@ -26,6 +27,13 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
       values: { identifier: raw.identifier },
     };
   }
+
+  // একই জায়গা থেকে অনেক অ্যাকাউন্টে চেষ্টা (প্রতি অ্যাকাউন্টে ৫ বারের সীমা auth.ts-এ)
+  if (!rateLimit(`login-ip:${await clientIp()}`, 30, 15 * 60 * 1000).ok)
+    return {
+      error: "অনেকবার চেষ্টা হয়েছে — ১৫ মিনিট পর আবার চেষ্টা করুন।",
+      values: { identifier: raw.identifier },
+    };
 
   try {
     await signIn("credentials", {
@@ -58,6 +66,8 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
+  if (!rateLimit(`register:${await clientIp()}`, 5, 60 * 60 * 1000).ok)
+    return { error: "এখান থেকে অনেকগুলো অ্যাকাউন্ট খোলা হয়েছে — এক ঘণ্টা পরে চেষ্টা করুন।", values };
   const { name, phone, password } = parsed.data;
   const email = parsed.data.email ? parsed.data.email.toLowerCase() : null;
 

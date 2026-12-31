@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import { getCartCount } from "@/lib/cart";
+import { WishlistLink } from "@/components/shop/wishlist-link";
 import { BottomNav } from "@/components/shop/bottom-nav";
 import { getCategoryTree, getSite } from "@/lib/catalog";
 import { getMarketingPublic } from "@/lib/marketing";
@@ -54,6 +55,7 @@ export async function SiteHeader() {
         <Link href="/account" className="ml-auto hidden text-sm font-medium md:ml-4 md:block">
           অ্যাকাউন্ট
         </Link>
+        <WishlistLink />
         <Suspense fallback={<CartLinkShell count={0} />}>
           <CartLink />
         </Suspense>

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RegisterForm } from "@/components/auth/register-form";
 
-export const metadata: Metadata = { title: "রেজিস্টার" };
+export const metadata: Metadata = { title: "রেজিস্টার", robots: { index: false } };
 
 export default function RegisterPage() {
   return (

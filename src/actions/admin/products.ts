@@ -225,6 +225,10 @@ export async function setProductFlag(
   value: boolean,
 ): Promise<ActionResult> {
   await requirePermission("products:edit");
+  // ক্লায়েন্ট থেকে যা খুশি পাঠানো যায় — শুধু এই দুটো ঘর, আর মান সত্য/মিথ্যা
+  if (typeof id !== "string" || (flag !== "isActive" && flag !== "isFeatured"))
+    return { ok: false, error: "ভুল অনুরোধ" };
+  if (typeof value !== "boolean") return { ok: false, error: "ভুল অনুরোধ" };
   await prisma.product.update({ where: { id }, data: { [flag]: value } });
   updateTag(CATALOG_TAG);
   return { ok: true };

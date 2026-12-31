@@ -7,6 +7,7 @@ import { requestOrigin } from "@/lib/request-origin";
 import { prisma } from "@/lib/prisma";
 import { applyRecurringExpenses } from "@/lib/expenses";
 import { scanAlerts } from "@/lib/alerts";
+import { demoResetDue, resetDemo } from "@/lib/demo-reset";
 
 // cPanel Cron Jobs প্রতি ১৫ মিনিটে ডাকে:  curl -fsS "https://দোকান/api/cron?key=…"
 // চাবি অ্যাডমিন → সেটিংস → মার্কেটিং-এ দেখা যায়।
@@ -25,6 +26,11 @@ async function run(req: NextRequest) {
       out[name] = "error";
     }
   };
+  // ডেমো সাইট: রাত ৩টার পরে দিনে একবার সব আগের মতো
+  // হাতে এখনই চাইলে: …/api/cron?key=…&demoReset=now
+  const forceReset = req.nextUrl.searchParams.get("demoReset") === "now";
+  if (forceReset || (await demoResetDue()))
+    await step("demoReset", () => resetDemo({ force: forceReset }));
   const m = await getMarketing();
   await step("expiredOnline", () => expireUnpaidOnline());
   await step("abandonedCarts", () => scanAbandonedCarts(m.recovery.delayMinutes));

@@ -74,14 +74,19 @@ function captureSource() {
   );
 }
 
+// পিক্সেলের বড় লাইব্রেরি (প্রতিটা ১০০–১৬০ KB) কাস্টমার প্রথম স্ক্রল/ছোঁয়া দিলে, নয়তো পাতা লোডের
+// ৪ সেকেন্ড পরে — মোবাইলে পাতা আগে দেখায় আর চালু হয়। ছোট "সারি" (fbq/gtag/ttq) আগের মতোই সাথে সাথে থাকে, তাই
+// এর মধ্যে ঘটা ইভেন্ট হারায় না, লাইব্রেরি এলে পাঠায়।
+const LATER = `window.__later=window.__later||function(src){var q=window.__laterQ=window.__laterQ||[];q.push(src);if(window.__laterOn)return window.__laterGo();window.__laterOn=1;window.__laterGo=function(){if(!window.__laterReady)return;while(q.length){var s=document.createElement('script');s.async=!0;s.src=q.shift();document.head.appendChild(s)}};var fire=function(){if(window.__laterReady)return;window.__laterReady=1;['scroll','pointerdown','keydown','touchstart'].forEach(function(e){removeEventListener(e,fire,true)});window.__laterGo()};['scroll','pointerdown','keydown','touchstart'].forEach(function(e){addEventListener(e,fire,{capture:true,passive:true,once:true})});var t=function(){setTimeout(fire,4000)};document.readyState==='complete'?t():addEventListener('load',t,{once:true})};`;
+
 const META_BASE = (id: string) =>
-  `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',${JSON.stringify(id)});`;
+  `${LATER}!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];window.__later(v)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',${JSON.stringify(id)});`;
 
 const GA4_BASE = (id: string) =>
-  `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config',${JSON.stringify(id)},{send_page_view:false});`;
+  `${LATER}window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config',${JSON.stringify(id)},{send_page_view:false});window.__later('https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(${JSON.stringify(id)}));`;
 
 const TIKTOK_BASE = (id: string) =>
-  `!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};ttq.load(${JSON.stringify(id)});}(window,document,'ttq');`;
+  `${LATER}!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};window.__later(r+"?sdkid="+e+"&lib="+t)};ttq.load(${JSON.stringify(id)});}(window,document,'ttq');`;
 
 type W = Window & {
   fbq?: (...a: unknown[]) => void;
@@ -166,11 +171,6 @@ export function Tracking({
           <Script id="ga4-base" strategy="afterInteractive">
             {GA4_BASE(ga4Id)}
           </Script>
-          <Script
-            id="ga4-lib"
-            strategy="afterInteractive"
-            src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`}
-          />
         </>
       ) : null}
       {tiktokPixelId ? (

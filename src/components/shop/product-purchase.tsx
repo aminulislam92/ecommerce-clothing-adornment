@@ -1,5 +1,6 @@
 "use client";
 
+import { imgAt } from "@/lib/image-src";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -197,7 +198,7 @@ export function ProductPurchase({
                       )}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={val.image} alt="" className="size-12 object-cover" />
+                      <img src={imgAt(val.image, 240)} alt="" className="size-12 object-cover" />
                     </button>
                   );
                 return (
@@ -296,7 +297,7 @@ export function ProductPurchase({
               rel="noopener noreferrer"
               aria-disabled={!canBuy}
               className={cn(
-                "font-medium text-[#128C7E] underline-offset-4 hover:underline",
+                "font-medium text-[#0B6B5F] underline-offset-4 hover:underline", // হোয়াটসঅ্যাপের সবুজ, পড়ার মতো গাঢ়
                 !canBuy && "pointer-events-none opacity-50",
               )}
             >

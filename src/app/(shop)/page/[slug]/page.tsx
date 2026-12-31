@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/page/[slug]">): P
   if (!isPageSlug(slug)) return {};
   await connection();
   const page = await getInfoPage(slug);
-  return { title: page.title };
+  return { title: page.title, alternates: { canonical: `/page/${slug}` } };
 }
 
 export default function InfoPage({ params }: PageProps<"/page/[slug]">) {

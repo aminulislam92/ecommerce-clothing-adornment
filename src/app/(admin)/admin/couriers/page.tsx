@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/dal";
 import { formatBDT } from "@/lib/format";
 import { getIntegrations, isSteadfastReady } from "@/lib/integrations";
 import { steadfastBalanceAmount } from "@/lib/courier/steadfast";
+import { isDemo } from "@/lib/demo";
 import {
   VIEW_LABEL,
   courierCards,
@@ -219,7 +220,8 @@ function CourierBox({
 /** স্টিডফাস্ট নিজের হিসাবে কত টাকা ধরে রেখেছে — নিজের পাওনার সাথে মেলাতে */
 async function SteadfastBalance({ due }: { due: number }) {
   const i = await getIntegrations();
-  if (!isSteadfastReady(i)) return null;
+  // ডেমোতে মালিকের আসল স্টিডফাস্ট অ্যাকাউন্টের ব্যালান্স ভিজিটরদের দেখানো নয়
+  if (isDemo() || !isSteadfastReady(i)) return null;
   const bal = await steadfastBalanceAmount(i.steadfast);
   if (bal === null)
     return <p className="text-muted-foreground text-xs">স্টিডফাস্টের ব্যালান্স পাওয়া যায়নি।</p>;

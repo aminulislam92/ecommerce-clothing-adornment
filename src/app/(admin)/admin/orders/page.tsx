@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isDemo } from "@/lib/demo";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Phone, Plus, Tag } from "lucide-react";
@@ -176,7 +177,10 @@ async function Orders({
             id: integ.defaultCourier,
             label: COURIER_LABEL[integ.defaultCourier],
             ready:
-              integ.defaultCourier === "steadfast" ? isSteadfastReady(integ) : isPathaoReady(integ),
+              isDemo() ||
+              (integ.defaultCourier === "steadfast"
+                ? isSteadfastReady(integ)
+                : isPathaoReady(integ)),
           }}
         >
           <ul className="grid gap-2">

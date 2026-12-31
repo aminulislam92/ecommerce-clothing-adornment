@@ -1,10 +1,18 @@
 "use server";
 
+import { DEMO_SAVE_MSG, isDemoAccount } from "@/lib/demo";
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/dal";
 import { can } from "@/lib/permissions";
-import { getMarketing, isGa4ServerReady, saveMarketing } from "@/lib/marketing";
+import {
+  BING_VERIFY,
+  GOOGLE_VERIFY,
+  getMarketing,
+  isGa4ServerReady,
+  saveMarketing,
+  verificationCode,
+} from "@/lib/marketing";
 import { newEventId, sendServerEvent } from "@/lib/server-events";
 import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/lib/action-result";
@@ -48,6 +56,14 @@ const schema = z.object({
     testEventCode: t(40),
   }),
   social: z.object({ facebook: url, instagram: url, tiktok: url, youtube: url }),
+  seo: z.object({
+    googleVerification: t(400)
+      .transform(verificationCode)
+      .refine((v) => !v || GOOGLE_VERIFY.test(v), "Search Console-এর HTML tag-এর content কোডটা দিন"),
+    bingVerification: t(400)
+      .transform((v) => verificationCode(v).toUpperCase())
+      .refine((v) => !v || BING_VERIFY.test(v), "Bing-এর msvalidate.01 ট্যাগের content কোডটা দিন"),
+  }),
   feed: z.object({ enabled: z.boolean() }),
   recovery: z.object({
     smsEnabled: z.boolean(),
@@ -61,7 +77,9 @@ async function admin() {
 }
 
 export async function saveMarketingSettings(input: unknown): Promise<ActionResult> {
-  if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
+  const user = await admin();
+  if (!user) return { ok: false, error: "অনুমতি নেই" };
+  if (isDemoAccount(user)) return { ok: false, error: DEMO_SAVE_MSG };
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};

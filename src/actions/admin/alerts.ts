@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_SAVE_MSG, isDemoAccount } from "@/lib/demo";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -95,7 +96,8 @@ const settingsSchema = z.object({
 });
 
 export async function saveAlertSettingsAction(input: unknown): Promise<ActionResult> {
-  await requirePermission("settings:manage");
+  const user = await requirePermission("settings:manage");
+  if (isDemoAccount(user)) return { ok: false, error: DEMO_SAVE_MSG };
   const p = settingsSchema.safeParse(input);
   if (!p.success) return validationError(p.error);
   await saveAlertSettings(p.data as AlertSettings);

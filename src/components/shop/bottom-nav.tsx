@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, ShoppingBag, User } from "lucide-react";
+import { Heart, Home, LayoutGrid, ShoppingBag, User } from "lucide-react";
+import { useWishlistCount } from "@/components/shop/wishlist-store";
 import { toBnDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,12 @@ const items = [
     match: (p: string) => p.startsWith("/products") || p.startsWith("/category"),
   },
   {
+    href: "/account/wishlist",
+    label: "পছন্দ",
+    icon: Heart,
+    match: (p: string) => p.startsWith("/account/wishlist"),
+  },
+  {
     href: "/cart",
     label: "কার্ট",
     icon: ShoppingBag,
@@ -24,19 +31,28 @@ const items = [
     href: "/account",
     label: "অ্যাকাউন্ট",
     icon: User,
-    match: (p: string) => p.startsWith("/account"),
+    match: (p: string) => p.startsWith("/account") && !p.startsWith("/account/wishlist"),
   },
 ];
 
 // মোবাইলে নিচের নেভিগেশন — বুড়ো আঙুলের নাগালে
 export function BottomNav({ cartCount = 0 }: { cartCount?: number }) {
   const pathname = usePathname();
+  const wishCount = useWishlistCount();
+  const badge = (href: string) =>
+    href === "/cart" ? cartCount : href === "/account/wishlist" ? wishCount : 0;
+  const named = (href: string, label: string, n: number) =>
+    n > 0
+      ? href === "/cart"
+        ? `কার্ট, ${n}টি পণ্য`
+        : `${label} — পছন্দের তালিকায় ${n}টি পণ্য`
+      : undefined;
   return (
     <nav
       aria-label="প্রধান নেভিগেশন"
       className="bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {items.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           return (
@@ -44,9 +60,7 @@ export function BottomNav({ cartCount = 0 }: { cartCount?: number }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                aria-label={
-                  href === "/cart" && cartCount > 0 ? `কার্ট, ${cartCount}টি পণ্য` : undefined
-                }
+                aria-label={named(href, label, badge(href))}
                 className={cn(
                   "flex flex-col items-center gap-0.5 py-2 text-[11px]",
                   active ? "text-brand" : "text-muted-foreground",
@@ -54,9 +68,9 @@ export function BottomNav({ cartCount = 0 }: { cartCount?: number }) {
               >
                 <span className="relative">
                   <Icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
-                  {href === "/cart" && cartCount > 0 ? (
+                  {badge(href) > 0 ? (
                     <span className="bg-brand text-brand-ink absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-semibold">
-                      {toBnDigits(cartCount)}
+                      {toBnDigits(badge(href))}
                     </span>
                   ) : null}
                 </span>

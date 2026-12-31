@@ -50,7 +50,7 @@ async function Wishlist() {
       {products.map((p) => (
         <li key={p.id} className="relative">
           <RemoveFromWishlist productId={p.id} title={p.nameBn || p.name} />
-          <ProductCard product={p} />
+          <ProductCard product={p} heart={false} />
         </li>
       ))}
     </ul>

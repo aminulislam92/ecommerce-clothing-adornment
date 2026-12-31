@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/components/auth/login-form";
 
-export const metadata: Metadata = { title: "লগইন" };
+export const metadata: Metadata = { title: "লগইন", robots: { index: false } };
 
 export default function LoginPage() {
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { imgAt } from "@/lib/image-src";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Banknote, CreditCard, Lock } from "lucide-react";
@@ -424,7 +425,7 @@ export function CheckoutForm({
               <span className="bg-shelf relative size-12 shrink-0 overflow-hidden rounded-lg">
                 {l.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={l.image} alt="" className="size-full object-cover" />
+                  <img src={imgAt(l.image, 240)} alt="" className="size-full object-cover" />
                 ) : null}
               </span>
               <span className="min-w-0 flex-1">

@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_SAVE_MSG, isDemoAccount } from "@/lib/demo";
 import { refresh, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/dal";
@@ -10,6 +11,7 @@ import { settingsSchema, type SettingsInput } from "@/validations/settings";
 export async function saveSettings(input: SettingsInput): Promise<ActionResult> {
   const user = await getCurrentUser();
   if (!user || !can(user.role, "settings:manage")) return { ok: false, error: "অনুমতি নেই" };
+  if (isDemoAccount(user)) return { ok: false, error: DEMO_SAVE_MSG };
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error);
   const d = parsed.data;

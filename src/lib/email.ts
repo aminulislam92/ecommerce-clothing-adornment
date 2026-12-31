@@ -1,3 +1,4 @@
+import { DEMO_SEND_NOTE, isDemo } from "@/lib/demo";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
 import { getIntegrations, isEmailReady, type Integrations } from "@/lib/integrations";
@@ -31,8 +32,8 @@ const fromHeader = (cfg: Integrations["email"]) =>
 export async function sendEmail(m: EmailInput): Promise<{ ok: boolean; response: string }> {
   const i = await getIntegrations();
   let status: "SENT" | "FAILED" | "LOGGED" = "LOGGED";
-  let response = "SMTP সেট করা নেই — শুধু খাতায় লেখা";
-  if (isEmailReady(i)) {
+  let response = isDemo() ? DEMO_SEND_NOTE : "SMTP সেট করা নেই — শুধু খাতায় লেখা";
+  if (!isDemo() && isEmailReady(i)) {
     try {
       const info = await transport(i.email).sendMail({
         from: fromHeader(i.email),

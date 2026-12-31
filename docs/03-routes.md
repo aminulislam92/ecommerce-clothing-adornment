@@ -87,12 +87,14 @@
 | POST | `/api/payment/spg/return` | SPG থেকে ব্রাউজার ফেরত (`Mode`, `Token`) | ৩ | ⏳ |
 | POST | `/api/payment/spg/ipn` | SPG সার্ভার-টু-সার্ভার নোটিফিকেশন | ৩ | ⏳ |
 | POST | `/api/upload` | ছবি আপলোড (`products:edit`) → `{ url }` | ২ | ✅ |
-| GET | `/uploads/[...path]` | আপলোড করা ছবি সার্ভ (১ বছর ক্যাশ) | ২ | ✅ |
+| GET | `/uploads/[...path]?w=` | আপলোড করা ছবি সার্ভ (১ বছর ক্যাশ); `w` = 240/480/800/1200 দিলে ছোট মাপ (`.cache`-এ রাখা) | ২ | ✅ |
 | GET | `/api/search?q=` | সার্চ সাজেশন (৬টি) | ২ | ✅ |
 | POST | `/api/webhooks/courier/steadfast` | Steadfast স্ট্যাটাস আপডেট — `Authorization: Bearer <টোকেন>` | ৪ | ✅ |
 | POST | `/api/webhooks/courier/pathao` | Pathao আপডেট — `X-PATHAO-Signature` যাচাই, 202 + integration secret হেডার | ৪ | ✅ |
 | GET/POST | `/api/webhooks/meta` | Facebook/Instagram/WhatsApp মেসেজ ও কমেন্ট | ৭ | ⏳ |
-| GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) | ৫ | ⏳ |
+| GET | `/sitemap.xml`, `/robots.txt` | SEO (`app/sitemap.ts`, `app/robots.ts`) — ডোমেইন অনুরোধ থেকে; ডেমোতে সব বন্ধ | ৫ | ✅ |
+
+`/api/cron?key=…` — ডেমোতে রাত ৩টার পরে দিনে একবার ডেমো রিসেট; `&demoReset=now` দিলে এখনই (শুধু `DEMO_MODE=true`)।
 
 পেমেন্ট রুটের বিস্তারিত: SSLCommerz — `docs/sslcommerz.md`, সোনালী SPG — `docs/spg.md`।
 

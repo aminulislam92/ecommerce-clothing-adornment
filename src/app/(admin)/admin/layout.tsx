@@ -1,3 +1,4 @@
+import { DemoBanner } from "@/components/demo-banner";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
@@ -63,6 +64,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <AdminSidebar items={items} shopName={site.name} />
       <div className="flex min-w-0 flex-1 flex-col">
+        <DemoBanner admin />
         <header className="bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur md:px-6">
           <AdminMobileMenu items={items} shopName={site.name} />
           <span className="truncate font-semibold md:hidden">{site.name}</span>

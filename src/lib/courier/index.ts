@@ -1,19 +1,26 @@
+import { isDemo } from "@/lib/demo";
 import { prisma } from "@/lib/prisma";
 import { getIntegrations, isPathaoReady, isSteadfastReady } from "@/lib/integrations";
 import { transitionOrder } from "@/lib/order-transition";
 import { NEXT_STATUS } from "@/lib/order-status";
 import { pathaoBook, pathaoStatus } from "@/lib/courier/pathao";
 import { steadfastBook, steadfastStatus } from "@/lib/courier/steadfast";
-import { COURIER_LABEL, mapCourierStatus, type CourierId } from "@/lib/courier/types";
+import {
+  COURIER_LABEL,
+  mapCourierStatus,
+  type BookResult,
+  type CourierId,
+} from "@/lib/courier/types";
 
 export const BOOKABLE = ["CONFIRMED", "PROCESSING"] as const;
 
 /** অর্ডার কুরিয়ারে বুক — সফল হলে অর্ডার "কুরিয়ারে" ও কাস্টমারকে SMS */
 export async function bookOrder(orderId: string, provider: CourierId, userId: string) {
   const integ = await getIntegrations();
-  if (provider === "steadfast" && !isSteadfastReady(integ))
+  const demo = isDemo(); // ডেমোতে কুরিয়ারে আসল পার্সেল নয় — বানানো কনসাইনমেন্ট নম্বর
+  if (!demo && provider === "steadfast" && !isSteadfastReady(integ))
     return { ok: false as const, error: "Steadfast-এর API Key ও Secret সেটিংসে বসানো নেই" };
-  if (provider === "pathao" && !isPathaoReady(integ))
+  if (!demo && provider === "pathao" && !isPathaoReady(integ))
     return { ok: false as const, error: "পাঠাও-এর চাবি ও স্টোর ID সেটিংসে বসানো নেই" };
 
   const order = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
@@ -49,8 +56,14 @@ export async function bookOrder(orderId: string, provider: CourierId, userId: st
       .join(", "),
     itemQuantity: order.items.reduce((s, i) => s + i.quantity, 0),
   };
-  const res =
-    provider === "steadfast"
+  const res: BookResult = demo
+    ? {
+        ok: true,
+        consignmentId: `DEMO-${order.orderNumber}`,
+        trackingCode: `DEMO${order.orderNumber.replace(/\D/g, "")}`,
+        status: "pending",
+      }
+    : provider === "steadfast"
       ? await steadfastBook(integ.steadfast, input)
       : await pathaoBook(integ.pathao, input);
   if (!res.ok) {
@@ -155,6 +168,8 @@ export async function syncCourierStatus(orderId: string) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order?.courierName || !order.courierConsignmentId)
     return { ok: false as const, error: "এই অর্ডার কুরিয়ারে বুক হয়নি" };
+  if (order.courierConsignmentId.startsWith("DEMO-"))
+    return { ok: false as const, error: "ডেমো বুকিং — অবস্থা হাতে বদলান" };
   const integ = await getIntegrations();
   const provider = order.courierName as CourierId;
   const res =
