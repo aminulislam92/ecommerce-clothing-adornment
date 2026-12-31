@@ -16,6 +16,7 @@ import {
 } from "@/components/shop/social-icons";
 import { formatBDT, toBnDigits } from "@/lib/format";
 import { SearchBox } from "@/components/shop/search-box";
+import { imageSearchEnabled } from "@/lib/image-search";
 import { MobileMenu } from "@/components/shop/mobile-menu";
 
 // সাইট সেটিংস থেকে ব্র্যান্ড রং — white-label
@@ -28,7 +29,11 @@ export async function BrandStyle() {
 
 export async function SiteHeader() {
   await connection(); // ডাটা বিল্ডের সময় নয়, রানটাইমে (তারপর "use cache")
-  const [site, categories] = await Promise.all([getSite(), getCategoryTree()]);
+  const [site, categories, lens] = await Promise.all([
+    getSite(),
+    getCategoryTree(),
+    imageSearchEnabled(),
+  ]);
   return (
     <header className="bg-background/95 sticky top-0 z-40 border-b backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
@@ -44,7 +49,7 @@ export async function SiteHeader() {
             site.name
           )}
         </Link>
-        <SearchBox className="ml-auto hidden max-w-md flex-1 md:block" />
+        <SearchBox className="ml-auto hidden max-w-md flex-1 md:block" lens={lens} />
         {site.phone ? (
           <a
             href={`tel:${site.phone}`}
@@ -63,7 +68,7 @@ export async function SiteHeader() {
         </Suspense>
       </div>
       <div className="px-4 pb-3 md:hidden">
-        <SearchBox />
+        <SearchBox lens={lens} />
       </div>
       <nav aria-label="ক্যাটাগরি" className="hidden border-t md:block">
         <ul className="mx-auto flex max-w-6xl gap-1 px-2">

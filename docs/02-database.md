@@ -269,3 +269,8 @@ CANCELLED বা RETURNED হলে ভ্যারিয়েন্টের �
 - `FlashSale` — name, startsAt, endsAt, type (PERCENT/FIXED), value, productIds[], status (SCHEDULED → STARTING → ACTIVE → ENDING → ENDED, বা CANCELLED — শর্তসহ আপডেটে একবারই চালু/বন্ধ), `snapshot` (চালুর আগের পণ্য ও ভ্যারিয়েন্টের সেল দাম — শেষ হলে সেটাই ফেরে), createdById
 - `Product.flashSaleId` (সেল মুছলে null), `Product.flashEndsAt` — কার্ড/পণ্যের পাতার কাউন্টডাউন
 - `Setting["announcements"]` — স্ক্রলিং অফার বার (enabled, speed, bg, fg, items[]); `Setting["offers"]` — কোড ছাড়া অফার (freeDeliveryMin, tiers[])
+
+### migration — `20261231170000_image_search`
+- `Product.imageVec` (`Float[]`, ডিফল্ট খালি) — প্রথম ছবির "ছাপ", ৩৮৪টা সংখ্যা (দৈর্ঘ্য ১)
+- `Product.imageVecUrl` — কোন ছবি থেকে বানানো (ছবি বদলালে আবার বানাতে হয়), `Product.imageVecModel` — কোন মডেলে (`dinov2s-q8-v1`; মডেল বদলালে সব আবার)
+- `Setting["imageSearch"]` — `{ enabled }` (না থাকলে চালু)

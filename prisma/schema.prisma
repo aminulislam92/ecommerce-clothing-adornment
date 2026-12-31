@@ -232,6 +232,10 @@ model Product {
   flashSaleId String?
   flashSale   FlashSale? @relation(fields: [flashSaleId], references: [id], onDelete: SetNull)
   flashEndsAt DateTime?
+  // ছবি দিয়ে খোঁজা — প্রথম ছবির "ছাপ" (৩৮৪টা সংখ্যা), কোন ছবি ও মডেলে বানানো
+  imageVec      Float[]   @default([])
+  imageVecUrl   String?
+  imageVecModel String?
 
   @@index([categoryId, isActive])
   @@index([isActive, createdAt])

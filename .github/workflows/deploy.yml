@@ -55,6 +55,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+        env:
+          # ছবি দিয়ে খোঁজার ইঞ্জিনের GPU (CUDA) অংশ নামানো লাগে না — সার্ভারে শুধু CPU
+          ONNXRUNTIME_NODE_INSTALL: skip
 
       - name: Build (standalone)
         run: npm run build

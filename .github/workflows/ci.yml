@@ -14,6 +14,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+        env:
+          # ছবি দিয়ে খোঁজার ইঞ্জিনের GPU (CUDA) অংশ নামানো লাগে না — সার্ভারে শুধু CPU
+          ONNXRUNTIME_NODE_INSTALL: skip
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

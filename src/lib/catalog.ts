@@ -164,7 +164,7 @@ export async function getCategoryBySlug(slug: string) {
 
 // ───────── পণ্য কার্ড ─────────
 
-const cardSelect = {
+export const cardSelect = {
   id: true,
   slug: true,
   name: true,
@@ -181,7 +181,7 @@ const cardSelect = {
 
 type CardRow = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
 
-function toCard(p: CardRow): ProductCard {
+export function toCard(p: CardRow): ProductCard {
   const price = Number(p.minPrice) || Number(p.salePrice ?? p.basePrice);
   const base = Number(p.basePrice);
   const max = Number(p.maxPrice);
