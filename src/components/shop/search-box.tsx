@@ -1,5 +1,6 @@
 "use client";
 
+import { imgAt } from "@/lib/image-src";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -113,7 +114,7 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
                 <span className="bg-shelf size-11 shrink-0 overflow-hidden rounded-md">
                   {it.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={it.image} alt="" className="size-full object-cover" />
+                    <img src={imgAt(it.image, 240)} alt="" className="size-full object-cover" />
                   ) : null}
                 </span>
                 <span className="line-clamp-1 flex-1 text-sm">{it.name}</span>

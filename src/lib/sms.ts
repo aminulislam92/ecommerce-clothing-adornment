@@ -1,3 +1,4 @@
+import { DEMO_SEND_NOTE, isDemo } from "@/lib/demo";
 import { prisma } from "@/lib/prisma";
 import { getIntegrations, isSmsReady, type Integrations } from "@/lib/integrations";
 
@@ -84,13 +85,18 @@ export async function sendSms(opts: {
 }) {
   try {
     const cfg = (await getIntegrations()).sms;
-    const result: SendResult = isSmsReady({ sms: cfg } as Integrations)
-      ? await viaProvider(cfg, opts.to, opts.message)
-      : { ok: true, status: "LOGGED", response: "SMS প্রোভাইডার সেট করা নেই — শুধু লগ" };
+    const result: SendResult = isDemo()
+      ? { ok: true, status: "LOGGED", response: DEMO_SEND_NOTE }
+      : isSmsReady({ sms: cfg } as Integrations)
+        ? await viaProvider(cfg, opts.to, opts.message)
+        : { ok: true, status: "LOGGED", response: "SMS প্রোভাইডার সেট করা নেই — শুধু লগ" };
     await prisma.smsLog.create({
       data: {
         to: opts.to,
-        message: opts.message,
+        // কোড খাতায় নয় — অ্যাডমিন বা স্টাফ খাতা দেখে কারো অ্যাকাউন্টে ঢুকতে পারবেন না
+        message: opts.purpose.startsWith("OTP")
+          ? opts.message.replace(/(?<![0-9০-৯])[0-9০-৯]{4,8}(?![0-9০-৯])/g, "******")
+          : opts.message,
         provider: cfg.provider,
         status: result.status,
         response: result.response,

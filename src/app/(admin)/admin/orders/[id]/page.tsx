@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isDemo } from "@/lib/demo";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -265,7 +266,10 @@ async function OrderDetail({ params }: { params: PageProps<"/admin/orders/[id]">
           ) : canUpdate && (BOOKABLE as readonly string[]).includes(order.status) ? (
             <BookCourierButtons
               orderId={order.id}
-              ready={{ steadfast: isSteadfastReady(integ), pathao: isPathaoReady(integ) }}
+              ready={{
+                steadfast: isDemo() || isSteadfastReady(integ),
+                pathao: isDemo() || isPathaoReady(integ),
+              }}
               preferred={integ.defaultCourier}
             />
           ) : (

@@ -27,6 +27,7 @@ export type MarketingView = {
     serverReady: boolean;
   };
   social: { facebook: string; instagram: string; tiktok: string; youtube: string };
+  seo: { googleVerification: string; bingVerification: string; sitemapUrl: string };
   feed: { enabled: boolean; url: string };
   recovery: { smsEnabled: boolean; delayMinutes: number; smsReady: boolean };
   cron: { url: string; command: string };
@@ -95,6 +96,10 @@ export function MarketingForm({ view }: { view: MarketingView }) {
       testEventCode: view.tiktok.testEventCode,
     },
     social: view.social,
+    seo: {
+      googleVerification: view.seo.googleVerification,
+      bingVerification: view.seo.bingVerification,
+    },
     feed: { enabled: view.feed.enabled },
     recovery: {
       smsEnabled: view.recovery.smsEnabled,
@@ -307,6 +312,34 @@ export function MarketingForm({ view }: { view: MarketingView }) {
             placeholder={ph}
           />
         ))}
+      </section>
+
+      <section className="bg-background grid min-w-0 gap-4 rounded-xl border p-4">
+        <div>
+          <h2 className="font-semibold">গুগল সার্চ (Search Console)</h2>
+          <p className="text-muted-foreground text-sm">
+            search.google.com/search-console → Add property → URL prefix-এ দোকানের ঠিকানা → HTML tag
+            বেছে নিন। পুরো ট্যাগ বা শুধু content কোড — যেকোনোটা পেস্ট করুন, সেভ করে Verify চাপুন।
+            তারপর Sitemaps-এ নিচের লিংক দিন।
+          </p>
+        </div>
+        <Field
+          id="seo-google"
+          label="Google যাচাইয়ের কোড"
+          value={v.seo.googleVerification}
+          onChange={(googleVerification) => set("seo", { googleVerification })}
+          error={err("seo.googleVerification")}
+          placeholder='<meta name="google-site-verification" content="…" />'
+        />
+        <Field
+          id="seo-bing"
+          label="Bing যাচাইয়ের কোড (ঐচ্ছিক)"
+          value={v.seo.bingVerification}
+          onChange={(bingVerification) => set("seo", { bingVerification })}
+          error={err("seo.bingVerification")}
+          placeholder='<meta name="msvalidate.01" content="…" />'
+        />
+        <CopyField label="সাইটম্যাপের লিংক" value={view.seo.sitemapUrl} />
       </section>
 
       <section className="bg-background grid min-w-0 gap-4 rounded-xl border p-4">

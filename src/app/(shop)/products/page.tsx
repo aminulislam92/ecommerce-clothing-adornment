@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { parseFilters } from "@/lib/catalog-params";
+import { listingSeo } from "@/lib/seo";
 import { ListingSkeleton, ProductListing } from "@/components/shop/product-listing";
 
-export const metadata: Metadata = { title: "সব পণ্য" };
+export async function generateMetadata({ searchParams }: PageProps<"/products">): Promise<Metadata> {
+  await connection();
+  return { title: "সব পণ্য", ...listingSeo("/products", await searchParams) };
+}
 
 export default function ProductsPage({ searchParams }: PageProps<"/products">) {
   return (

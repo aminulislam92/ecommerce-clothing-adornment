@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_SAVE_MSG, isDemoAccount } from "@/lib/demo";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/dal";
@@ -89,7 +90,9 @@ async function admin() {
 }
 
 export async function saveIntegrationSettings(input: IntegrationsInput): Promise<ActionResult> {
-  if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
+  const user = await admin();
+  if (!user) return { ok: false, error: "অনুমতি নেই" };
+  if (isDemoAccount(user)) return { ok: false, error: DEMO_SAVE_MSG };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error);
   const d = parsed.data;
@@ -156,7 +159,9 @@ export async function testIntegration(
 }
 
 export async function sendTestSms(phone: string): Promise<ActionResult> {
-  if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
+  const user = await admin();
+  if (!user) return { ok: false, error: "অনুমতি নেই" };
+  if (isDemoAccount(user)) return { ok: false, error: DEMO_SAVE_MSG };
   const p = normalizePhone(phone);
   if (!BD_PHONE_REGEX.test(p)) return { ok: false, error: "সঠিক মোবাইল নম্বর দিন" };
   const r = await sendSms({
@@ -173,7 +178,9 @@ export async function sendTestSms(phone: string): Promise<ActionResult> {
 }
 
 export async function sendTestEmail(to: string): Promise<ActionResult> {
-  if (!(await admin())) return { ok: false, error: "অনুমতি নেই" };
+  const user = await admin();
+  if (!user) return { ok: false, error: "অনুমতি নেই" };
+  if (isDemoAccount(user)) return { ok: false, error: DEMO_SAVE_MSG };
   const email = to.trim().toLowerCase();
   if (!z.email().safeParse(email).success) return { ok: false, error: "সঠিক ইমেইল দিন" };
   const i = await getIntegrations();

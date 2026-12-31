@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import {
@@ -224,6 +225,8 @@ async function sendGa4(m: Marketing, e: ServerEvent) {
 
 /** চালু থাকা সব প্ল্যাটফর্মে পাঠায়; আগে সফলভাবে পাঠানো হলে আবার নয় */
 export async function sendServerEvent(e: ServerEvent, marketing?: Marketing) {
+  // ডেমো সাইটের ভিজিটরদের অর্ডার বিজ্ঞাপনের হিসাবে যাবে না
+  if (isDemo()) return {} as Record<string, boolean>;
   const m = marketing ?? (await getMarketing());
   const jobs: [
     string,

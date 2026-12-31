@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/shop/json-ld";
+import { absUrl, breadcrumbLd, plainText, siteOrigin } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -21,12 +23,16 @@ export async function generateMetadata({
   await connection();
   const { slug } = await params;
   const p = await getProduct(slug);
-  if (!p) return { title: "পণ্য পাওয়া যায়নি" };
+  if (!p) return { title: "পণ্য পাওয়া যায়নি", robots: { index: false } };
   const title = p.nameBn || p.name;
+  const description = plainText(p.description) || title;
+  const images = p.images.slice(0, 4).map((i) => ({ url: i.url, alt: title }));
   return {
     title,
-    description: p.description?.slice(0, 160) ?? title,
-    openGraph: { title, images: p.images[0] ? [p.images[0].url] : [] },
+    description,
+    alternates: { canonical: `/product/${p.slug}` },
+    openGraph: { title, description, url: `/product/${p.slug}`, images },
+    twitter: { card: images.length ? "summary_large_image" : "summary", title, description },
   };
 }
 
@@ -45,35 +51,55 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
   if (!p) notFound();
   const related = await getRelated(p.id, p.categoryId);
   const title = p.nameBn || p.name;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const lowest = p.variants.length ? Math.min(...p.variants.map((v) => v.price)) : p.basePrice;
+  const siteUrl = await siteOrigin();
+  const prices = p.variants.length ? p.variants.map((v) => v.price) : [p.basePrice];
+  const lowest = Math.min(...prices);
+  const highest = Math.max(...prices);
   const inStock = p.variants.some((v) => v.stock > 0);
+  const url = `${siteUrl}/product/${p.slug}`;
+  const availability = inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 
-  // গুগলের জন্য পণ্যের structured data (দাম, স্টক)
-  const jsonLd = {
-    "@context": "https://schema.org",
+  // গুগলের জন্য structured data — দাম, স্টক, ব্র্যান্ড, ছবি আর ব্রেডক্রাম্ব
+  const productLd = {
     "@type": "Product",
+    "@id": `${url}#product`,
     name: title,
-    image: p.images.map((i) => `${siteUrl}${i.url}`),
-    description: p.description ?? undefined,
+    url,
+    image: p.images.map((i) => absUrl(siteUrl, i.url)),
+    description: plainText(p.description, 5000) || undefined,
     sku: p.variants[0]?.sku,
     brand: p.brand ? { "@type": "Brand", name: p.brand.name } : undefined,
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "BDT",
-      price: lowest.toFixed(2),
-      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-      url: `${siteUrl}/product/${p.slug}`,
-    },
+    offers:
+      lowest === highest
+        ? {
+            "@type": "Offer",
+            priceCurrency: "BDT",
+            price: lowest.toFixed(2),
+            availability,
+            itemCondition: "https://schema.org/NewCondition",
+            url,
+            seller: { "@type": "Organization", name: site.name },
+          }
+        : {
+            "@type": "AggregateOffer",
+            priceCurrency: "BDT",
+            lowPrice: lowest.toFixed(2),
+            highPrice: highest.toFixed(2),
+            offerCount: p.variants.length,
+            availability,
+            url,
+          },
   };
+  const crumbs = breadcrumbLd(siteUrl, [
+    { name: "হোম", path: "/" },
+    ...p.categoryPath.map((c) => ({ name: c.nameBn || c.name, path: `/category/${c.slug}` })),
+    { name: title, path: `/product/${p.slug}` },
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl">
       <ViewContentTracker productId={p.id} name={title} price={lowest} />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={[productLd, crumbs]} />
       <nav aria-label="ব্রেডক্রাম্ব" className="text-muted-foreground px-4 pt-5 text-sm">
         <ol className="flex flex-wrap gap-1.5">
           <li>

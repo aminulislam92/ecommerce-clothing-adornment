@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LogoutButton } from "@/components/auth/logout-button";
 
-export const metadata: Metadata = { title: "আমার অ্যাকাউন্ট" };
+export const metadata: Metadata = { title: "আমার অ্যাকাউন্ট", robots: { index: false } };
 
 export default function AccountPage() {
   return (

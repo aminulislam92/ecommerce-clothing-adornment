@@ -113,6 +113,20 @@ DATABASE_URL="postgresql://..." UPLOAD_DIR="$HOME/demo-app/uploads" node seed.mj
 
 seed বারবার চালালেও ক্ষতি নেই — আগে থাকা জিনিস দ্বিতীয়বার বানায় না।
 
+### ৩.১ ডেমো সাইট — রাতের রিসেট আর নিজের অ্যাকাউন্ট
+
+- `DEMO_MODE=true` থাকলে: উপরে ডেমো ফিতা, সার্চে আসে না, SMS/ইমেইল/কুরিয়ারে আসলে কিছু যায় না, admin@demo.com দিয়ে সেটিংস সেভ হয় না।
+- প্রতি রাত ৩টার পরে (ঢাকা) ক্রন (প্রতি ১৫ মিনিটের সেই একই cPanel ক্রন) ডাটা আগের মতো করে দেয় — আলাদা ক্রন লাগে না। `seed.mjs` ডিপ্লয়ের সাথেই আসে।
+- রিসেটে থাকে: দোকানের সেটিংস, ইন্টিগ্রেশনের চাবি, ক্রনের চাবি, আর **@demo.com নয় এমন** স্টাফ/অ্যাডমিন অ্যাকাউন্ট। তাই ডেমোর সেটিংস বদলাতে নিজের একটা অ্যাডমিন অ্যাকাউন্ট বানান (cPanel → Terminal):
+
+```bash
+cd ~/demo-app && source ~/nodevenv/demo-app/24/bin/activate
+DATABASE_URL="postgresql://..." ADMIN_NAME="আমিনুল" ADMIN_PHONE=01XXXXXXXXX ADMIN_EMAIL="you@example.com" ADMIN_PASSWORD='শক্ত-পাসওয়ার্ড' node create-admin.mjs
+```
+
+  (ইমেইল দিলে @demo.com নয় এমন দিন; না দিলেও চলে। এই অ্যাকাউন্টের পাসওয়ার্ড কাউকে দেবেন না — ডেমোর পাবলিক লগইন admin@demo.com।)
+- এখনই রিসেট চাইলে ব্রাউজারে: `https://demo.aminsdev.com/api/cron?key=<চাবি>&demoReset=now` (চাবি: অ্যাডমিন → সেটিংস → মার্কেটিং)।
+
 ## ৪. যাচাই চেকলিস্ট
 
 - [ ] Actions-এ সব ধাপ সবুজ
@@ -120,6 +134,19 @@ seed বারবার চালালেও ক্ষতি নেই — আ�
 - [ ] `/login` → অ্যাডমিন লগইন → `/admin`
 - [ ] একটি টেস্ট অর্ডার (COD)
 - [ ] cPanel → Setup Node.js App-এ অ্যাপ "Started"
+- [ ] `https://দোকান/robots.txt` আর `/sitemap.xml` খোলে (ক্লায়েন্টে; ডেমোতে robots-এ সব বন্ধ)
+- [ ] PageSpeed Insights (pagespeed.web.dev)-এ হোম আর একটা পণ্যের পাতা — মোবাইল
+
+### ৪.১ Google Search Console (প্রতিটা ক্লায়েন্টের দোকানে একবার)
+
+1. search.google.com/search-console → **Add property** → **URL prefix** → `https://দোকান.com`
+2. **HTML tag** বেছে নিন → পুরো `<meta ...>` কপি
+3. দোকানের অ্যাডমিন → সেটিংস → মার্কেটিং → **গুগল সার্চ** → "Google যাচাইয়ের কোড"-এ পেস্ট → সেভ
+4. Search Console-এ **Verify**
+5. বাঁ মেনু **Sitemaps** → `sitemap.xml` লিখে **Submit**
+6. চাইলে Bing Webmaster Tools-এ "Import from Google Search Console" — অথবা Bing-এর কোড একই জায়গায়
+
+GA4: মার্কেটিং সেটিংসে Measurement ID (G-…) আর API secret — কেনা হলে সার্ভার থেকেও যায়।
 
 ## ৫. সমস্যা ও সমাধান
 

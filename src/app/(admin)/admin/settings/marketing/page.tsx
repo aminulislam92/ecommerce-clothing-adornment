@@ -83,6 +83,7 @@ async function Content() {
             serverReady: isTiktokServerReady(m),
           },
           social: m.social,
+          seo: { ...m.seo, sitemapUrl: `${origin}/sitemap.xml` },
           feed: { enabled: m.feed.enabled, url: `${origin}/feeds/facebook.xml` },
           recovery: { ...m.recovery, smsReady: isSmsReady(i) },
           cron: {

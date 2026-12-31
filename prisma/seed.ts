@@ -334,6 +334,224 @@ async function seedBusiness() {
   });
 }
 
+// ডেমোর নমুনা অর্ডার — গত ৩০ দিনের, নানা অবস্থায়; ড্যাশবোর্ড, রিপোর্ট, লাভ-ক্ষতি আর
+// কুরিয়ারের হিসাব যেন ফাঁকা না দেখায়। অর্ডার থাকলে কিছুই করে না।
+async function seedOrders() {
+  if (await prisma.order.count()) return 0;
+  const r = rng("demo-orders");
+  const pick = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)];
+  const variants = await prisma.productVariant.findMany({
+    where: { isActive: true, product: { isActive: true } },
+    select: {
+      id: true,
+      price: true,
+      salePrice: true,
+      costPrice: true,
+      size: true,
+      color: true,
+      product: { select: { name: true, nameBn: true, basePrice: true, salePrice: true } },
+    },
+    take: 200,
+  });
+  if (!variants.length) return 0;
+  const admin = await prisma.user.findFirst({ where: { email: "admin@demo.com" } });
+  const names = [
+    "রুমানা আক্তার",
+    "সাদিয়া ইসলাম",
+    "নুসরাত জাহান",
+    "তানজিলা রহমান",
+    "ফারহানা হক",
+    "মারিয়া সুলতানা",
+    "জান্নাতুল ফেরদৌস",
+    "শারমিন সুলতানা",
+    "আফসানা মিমি",
+    "তাসলিমা বেগম",
+    "রাকিব হাসান",
+    "মেহেদী হাসান",
+    "সুমাইয়া খাতুন",
+    "নাদিয়া চৌধুরী",
+    "ইশরাত জাহান",
+  ];
+  const places = [
+    {
+      zone: "INSIDE_DHAKA",
+      district: "ঢাকা",
+      districtEn: "Dhaka",
+      division: "ঢাকা",
+      area: "মিরপুর ১০",
+      charge: 70,
+    },
+    {
+      zone: "INSIDE_DHAKA",
+      district: "ঢাকা",
+      districtEn: "Dhaka",
+      division: "ঢাকা",
+      area: "ধানমন্ডি",
+      charge: 70,
+    },
+    {
+      zone: "SUB_DHAKA",
+      district: "গাজীপুর",
+      districtEn: "Gazipur",
+      division: "ঢাকা",
+      area: "টঙ্গী",
+      charge: 100,
+    },
+    {
+      zone: "OUTSIDE_DHAKA",
+      district: "চট্টগ্রাম",
+      districtEn: "Chattogram",
+      division: "চট্টগ্রাম",
+      area: "আগ্রাবাদ",
+      charge: 130,
+    },
+    {
+      zone: "OUTSIDE_DHAKA",
+      district: "সিলেট",
+      districtEn: "Sylhet",
+      division: "সিলেট",
+      area: "জিন্দাবাজার",
+      charge: 130,
+    },
+    {
+      zone: "OUTSIDE_DHAKA",
+      district: "জামালপুর",
+      districtEn: "Jamalpur",
+      division: "ময়মনসিংহ",
+      area: "সদর",
+      charge: 130,
+    },
+  ] as const;
+  // অবস্থা, কতজন — বাকিগুলো ডেলিভারড
+  const plan: string[] = [
+    ...Array(6).fill("PENDING"),
+    ...Array(4).fill("CONFIRMED"),
+    ...Array(2).fill("PROCESSING"),
+    ...Array(7).fill("SHIPPED"),
+    ...Array(3).fill("CANCELLED"),
+    ...Array(2).fill("RETURN_PENDING"),
+    ...Array(4).fill("RETURNED"),
+    ...Array(32).fill("DELIVERED"),
+  ];
+  const now = Date.now();
+  const day = 864e5;
+  const settleBatches: Record<string, { ids: string[]; expected: number }> = {};
+  let n = 0;
+  for (const status of plan) {
+    n++;
+    // নতুনগুলো সাম্প্রতিক, ডেলিভারড/ফেরত পুরনো
+    const age =
+      status === "PENDING" || status === "CONFIRMED" || status === "PROCESSING"
+        ? r() * 2
+        : status === "SHIPPED"
+          ? 1 + r() * (n % 3 === 0 ? 9 : 3)
+          : 3 + r() * 27;
+    const created = new Date(now - age * day);
+    const place = pick(places);
+    const lines = Array.from({ length: 1 + Math.floor(r() * 2.2) }, () => {
+      const v = pick(variants);
+      const price = Number(v.salePrice ?? v.price ?? v.product.salePrice ?? v.product.basePrice);
+      return {
+        variantId: v.id,
+        productName: v.product.nameBn || v.product.name,
+        variantInfo: [v.size, v.color].filter(Boolean).join(" / ") || null,
+        unitPrice: price.toFixed(2),
+        unitCost: v.costPrice,
+        quantity: r() < 0.85 ? 1 : 2,
+        price,
+      };
+    });
+    const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
+    const discount = r() < 0.15 ? Math.round(subtotal * 0.1) : 0;
+    const total = subtotal + place.charge - discount;
+    const prepaid = r() < 0.12;
+    const shipped = ["SHIPPED", "DELIVERED", "RETURN_PENDING", "RETURNED"].includes(status);
+    const courier = shipped ? (r() < 0.7 ? "steadfast" : "pathao") : null;
+    const shippedAt = shipped ? new Date(created.getTime() + day * (0.3 + r() * 0.7)) : null;
+    const deliveredAt =
+      status === "DELIVERED" ? new Date(shippedAt!.getTime() + day * (1 + r() * 2)) : null;
+    const returningAt =
+      status === "RETURN_PENDING" || status === "RETURNED"
+        ? new Date(shippedAt!.getTime() + day * (2 + r() * 2))
+        : null;
+    const returnedAt = status === "RETURNED" ? new Date(returningAt!.getTime() + day * 2) : null;
+    const name = pick(names);
+    const order = await prisma.order.create({
+      data: {
+        orderNumber: `ORD-${created.toISOString().slice(2, 10).replace(/-/g, "")}-${String(1000 + n)}`,
+        status: status as never,
+        paymentMethod: prepaid ? "BKASH" : "COD",
+        paymentStatus: prepaid || status === "DELIVERED" ? "PAID" : "UNPAID",
+        advancePaid: prepaid ? total.toFixed(2) : "0",
+        source: pick(["WEBSITE", "WEBSITE", "WEBSITE", "FACEBOOK", "PHONE", "MESSENGER"] as const),
+        deliveryZone: place.zone,
+        customerName: name,
+        customerPhone: `017${String(Math.floor(r() * 1e8)).padStart(8, "0")}`,
+        shippingAddress: {
+          division: place.division,
+          district: place.district,
+          districtEn: place.districtEn,
+          area: place.area,
+          address: `বাসা ${1 + Math.floor(r() * 90)}, রোড ${1 + Math.floor(r() * 20)}`,
+        },
+        subtotal: subtotal.toFixed(2),
+        deliveryCharge: place.charge.toFixed(2),
+        discount: discount.toFixed(2),
+        total: total.toFixed(2),
+        courierName: courier,
+        courierConsignmentId: courier ? `DEMO-${1000 + n}` : null,
+        courierTrackingId: courier ? `DM${100000 + n}` : null,
+        returnCharge: status === "RETURNED" ? (place.charge >= 130 ? "65.00" : "50.00") : "0",
+        shippedAt,
+        deliveredAt,
+        returningAt,
+        returnedAt,
+        utmSource: r() < 0.3 ? "facebook" : null,
+        utmCampaign: r() < 0.3 ? "winter-sale" : null,
+        createdById: admin?.id ?? null,
+        createdAt: created,
+        items: {
+          create: lines.map(({ price: _p, ...l }) => {
+            void _p;
+            return l;
+          }),
+        },
+        activity: { create: { kind: "CREATED", message: "ডেমো অর্ডার", createdAt: created } },
+      },
+    });
+    // ৫ দিনের বেশি আগে ডেলিভারি হলে কুরিয়ার থেকে টাকা বুঝে নেওয়া — সাম্প্রতিকগুলো পাওনায় থাকে
+    if (status === "DELIVERED" && courier && deliveredAt!.getTime() < now - 5 * day) {
+      const b = (settleBatches[courier] ??= { ids: [], expected: 0 });
+      b.ids.push(order.id);
+      b.expected += prepaid ? 0 : total;
+    }
+  }
+  let k = 0;
+  for (const [courier, b] of Object.entries(settleBatches)) {
+    k++;
+    const fees = b.ids.length * 60;
+    const s = await prisma.courierSettlement.create({
+      data: {
+        number: `CS-DEMO-${k}`,
+        courier,
+        date: new Date(now - 4 * day),
+        reference: `INV-${2400 + k}`,
+        expected: b.expected.toFixed(2),
+        deliveryFee: fees.toFixed(2),
+        codFee: Math.round(b.expected * 0.01).toFixed(2),
+        received: (b.expected - fees - Math.round(b.expected * 0.01)).toFixed(2),
+        method: "BANK",
+        createdById: admin?.id ?? null,
+      },
+    });
+    await prisma.order.updateMany({
+      where: { id: { in: b.ids } },
+      data: { settlementId: s.id, settledAt: new Date(now - 4 * day) },
+    });
+  }
+  return plan.length;
+}
+
 async function main() {
   await seedUsers();
   await seedSettings();
@@ -342,6 +560,8 @@ async function main() {
   // ডেমো পণ্যের সাইজ/কালার → অ্যাট্রিবিউট
   await syncLegacyVariants(prisma);
   await seedBusiness();
+  const orders = await seedOrders();
+  if (orders) console.log(`   ${orders}টি নমুনা অর্ডার`);
   console.log(
     `✅ Seed সম্পন্ন — ${n}টি ডেমো পণ্য · admin@demo.com / staff@demo.com (পাসওয়ার্ড: demo1234) · কুপন EID10, WELCOME100`,
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { imgAt } from "@/lib/image-src";
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,6 @@ function Chip({
   checked: boolean;
   children: React.ReactNode;
 }) {
-
   return (
     <label
       className={cn(
@@ -115,7 +115,7 @@ function FilterForm({
                   ) : null}
                   {a.kind === "IMAGE" && v.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={v.image} alt="" className="size-4 rounded object-cover" />
+                    <img src={imgAt(v.image, 240)} alt="" className="size-4 rounded object-cover" />
                   ) : null}
                   {v.value}
                 </Chip>
@@ -264,6 +264,7 @@ export function SortSelect({ current }: { current?: string }) {
       <select
         name="sort"
         form="sort-form"
+        aria-label="সাজান"
         defaultValue={current ?? "new"}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
         className="bg-background focus:ring-brand/20 h-10 rounded-full border px-3 text-sm outline-none focus:ring-3"

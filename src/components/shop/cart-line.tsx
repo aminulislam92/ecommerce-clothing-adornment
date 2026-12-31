@@ -1,5 +1,6 @@
 "use client";
 
+import { imgAt } from "@/lib/image-src";
 import Link from "next/link";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ export function CartLineRow({ line }: { line: CartLine }) {
       >
         {line.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={line.image} alt="" className="size-full object-cover" />
+          <img src={imgAt(line.image, 240)} alt="" className="size-full object-cover" />
         ) : null}
       </Link>
       <div className="min-w-0 flex-1">

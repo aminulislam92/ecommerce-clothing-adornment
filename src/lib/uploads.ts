@@ -6,7 +6,8 @@ import { randomBytes } from "node:crypto";
 // আর ডেপ্লয়ের rsync --delete থেকেও আলাদা রাখা সহজ। সার্ভ করে /uploads/[...path] রুট।
 // turbopackIgnore: রানটাইম পাথ — বিল্ডের সময় পুরো প্রজেক্ট standalone-এ কপি হওয়া ঠেকায়
 export const UPLOAD_DIR = path.resolve(
-  /* turbopackIgnore: true */ process.env.UPLOAD_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "uploads"),
+  /* turbopackIgnore: true */ process.env.UPLOAD_DIR ??
+    path.join(/* turbopackIgnore: true */ process.cwd(), "uploads"),
 );
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // ২ MB
 
@@ -20,9 +21,16 @@ type Ext = keyof typeof TYPES;
 /** ফাইলের প্রথম কয়েকটি বাইট দেখে আসল টাইপ বের করা — নাম বা MIME বিশ্বাস করা হয় না */
 export function detectImageType(buf: Buffer): Ext | null {
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
-  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+  if (
+    buf.length > 8 &&
+    buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  )
     return "png";
-  if (buf.length > 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP")
+  if (
+    buf.length > 12 &&
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WEBP"
+  )
     return "webp";
   return null;
 }
@@ -72,5 +80,33 @@ export async function readUpload(segments: string[]) {
     return { body: await readFile(/* turbopackIgnore: true */ filePath), contentType: TYPES[ext] };
   } catch {
     return null;
+  }
+}
+
+// ছোট মাপের ছবি — মোবাইলে ১৬০০px আসল ছবি নয়, দরকারমতো ছোটটা।
+// প্রথমবার sharp দিয়ে বানিয়ে UPLOAD_DIR/.cache-এ রাখা (ডট-ফোল্ডার, তাই সরাসরি খোলা যায় না)।
+export const IMAGE_WIDTHS = [240, 480, 800, 1200] as const;
+
+export async function readUploadResized(segments: string[], width: number) {
+  if (!(IMAGE_WIDTHS as readonly number[]).includes(width)) return null;
+  const original = await readUpload(segments);
+  if (!original) return null;
+  const cached = path
+    .join(/* turbopackIgnore: true */ UPLOAD_DIR, ".cache", `w${width}`, ...segments)
+    .replace(/\.(jpg|png|webp)$/, ".webp");
+  try {
+    return { body: await readFile(/* turbopackIgnore: true */ cached), contentType: TYPES.webp };
+  } catch {}
+  try {
+    const sharp = (await import("sharp")).default;
+    const meta = await sharp(original.body).metadata();
+    // আসলটাই ছোট হলে বড় করা নয়
+    if ((meta.width ?? 0) <= width) return original;
+    const body = await sharp(original.body).resize({ width }).webp({ quality: 78 }).toBuffer();
+    await mkdir(/* turbopackIgnore: true */ path.dirname(cached), { recursive: true });
+    await writeFile(/* turbopackIgnore: true */ cached, body);
+    return { body, contentType: TYPES.webp };
+  } catch {
+    return original;
   }
 }

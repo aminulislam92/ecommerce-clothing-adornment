@@ -83,7 +83,10 @@ export async function ProductListing({
         <Filters mode="desktop" action={base} current={current} facets={facets} />
         <div>
           {result.items.length ? (
-            <ProductGrid products={result.items} />
+            <>
+              <h2 className="sr-only">পণ্যের তালিকা</h2>
+              <ProductGrid products={result.items} />
+            </>
           ) : (
             <div className="bg-shelf rounded-2xl px-6 py-16 text-center">
               <p className="font-display text-xl font-bold">এই ফিল্টারে কোনো পণ্য পাওয়া যায়নি</p>

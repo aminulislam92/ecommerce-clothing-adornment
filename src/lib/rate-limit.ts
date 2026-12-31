@@ -1,5 +1,13 @@
 // সহজ in-memory rate limiter — একটি Node প্রসেসে চলা cPanel অ্যাপের জন্য যথেষ্ট।
 // সার্ভার রিস্টার্ট হলে গণনা শূন্য হয়ে যায়।
+import { headers } from "next/headers";
+
+/** অনুরোধকারীর IP — cPanel/Passenger-এর প্রক্সি x-forwarded-for দেয় */
+export async function clientIp() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+}
+
 type Entry = { count: number; resetAt: number };
 const store = new Map<string, Entry>();
 

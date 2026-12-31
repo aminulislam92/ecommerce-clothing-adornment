@@ -19,6 +19,8 @@ export type Marketing = {
   ga4: { enabled: boolean; measurementId: string; apiSecret: string };
   tiktok: { enabled: boolean; pixelId: string; accessToken: string; testEventCode: string };
   social: { facebook: string; instagram: string; tiktok: string; youtube: string };
+  // Google Search Console / Bing Webmaster-এর মালিকানা যাচাইয়ের কোড (meta ট্যাগের content)
+  seo: { googleVerification: string; bingVerification: string };
   feed: { enabled: boolean };
   recovery: { smsEnabled: boolean; delayMinutes: number };
 };
@@ -59,6 +61,10 @@ function parse(raw: Raw, withSecrets: boolean): Marketing {
       tiktok: str(g("social").tiktok),
       youtube: str(g("social").youtube),
     },
+    seo: {
+      googleVerification: str(g("seo").googleVerification),
+      bingVerification: str(g("seo").bingVerification),
+    },
     feed: { enabled: bool(g("feed").enabled, true) },
     recovery: {
       smsEnabled: bool(g("recovery").smsEnabled),
@@ -77,11 +83,22 @@ export async function getMarketing(): Promise<Marketing> {
   return parse(await readRaw(), true);
 }
 
+export const GOOGLE_VERIFY = /^[A-Za-z0-9_-]{20,100}$/;
+export const BING_VERIFY = /^[A-F0-9]{20,64}$/;
+
+/** কেউ পুরো meta ট্যাগ পেস্ট করলে শুধু content অংশটা */
+export function verificationCode(v: string) {
+  const m = /content\s*=\s*["']([^"']+)["']/i.exec(v);
+  return (m ? m[1] : v).trim();
+}
+
 export type MarketingPublic = {
   metaPixelId: string | null;
   ga4Id: string | null;
   tiktokPixelId: string | null;
   domainVerification: string | null;
+  googleVerification: string | null;
+  bingVerification: string | null;
   social: Marketing["social"];
   purchaseMode: PurchaseMode;
 };
@@ -101,6 +118,10 @@ export async function getMarketingPublic(): Promise<MarketingPublic> {
     domainVerification: /^[a-z0-9]{10,64}$/.test(m.meta.domainVerification)
       ? m.meta.domainVerification
       : null,
+    googleVerification: GOOGLE_VERIFY.test(m.seo.googleVerification)
+      ? m.seo.googleVerification
+      : null,
+    bingVerification: BING_VERIFY.test(m.seo.bingVerification) ? m.seo.bingVerification : null,
     social: m.social,
     purchaseMode: m.meta.purchaseMode,
   };

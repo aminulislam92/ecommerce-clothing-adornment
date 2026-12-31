@@ -95,7 +95,20 @@ export type WishlistResult =
   | { ok: false; needLogin: true }
   | { ok: false; needLogin?: false; error: string };
 
+/** লগইন করা কাস্টমারের পছন্দের পণ্যগুলো (কার্ডের ♡ আর হেডারের সংখ্যার জন্য); লগইন না থাকলে null */
+export async function myWishlistIds(): Promise<string[] | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const rows = await prisma.wishlistItem.findMany({
+    where: { userId: user.id, product: { isActive: true } },
+    select: { productId: true },
+    take: 200,
+  });
+  return rows.map((r) => r.productId);
+}
+
 export async function toggleWishlist(productId: string): Promise<WishlistResult> {
+  if (typeof productId !== "string") return { ok: false, error: "ভুল অনুরোধ" };
   const user = await getCurrentUser();
   if (!user) return { ok: false, needLogin: true };
   const product = await prisma.product.findFirst({

@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
+import { imgAt, responsive } from "@/lib/image-src";
 import Link from "next/link";
+import { JsonLd } from "@/components/shop/json-ld";
+import { getMarketingPublic } from "@/lib/marketing";
+import { absUrl, siteOrigin } from "@/lib/seo";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Truck } from "lucide-react";
@@ -6,6 +11,8 @@ import { getCategoryCovers, getCategoryTree, getHomeData, getSite } from "@/lib/
 import { formatBDT } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Shelf } from "@/components/shop/shelf";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function HomePage() {
   return (
@@ -17,12 +24,49 @@ export default function HomePage() {
 
 async function Home() {
   await connection();
-  const [site, data, categories, covers] = await Promise.all([
+  const [site, data, categories, covers, mk, origin] = await Promise.all([
     getSite(),
     getHomeData(),
     getCategoryTree(),
     getCategoryCovers(),
+    getMarketingPublic(),
+    siteOrigin(),
   ]);
+  // গুগলের জন্য: দোকানের পরিচয় (লোগো, ফোন, সোশ্যাল) আর সার্চ বক্স
+  const sameAs = Object.values(mk.social).filter(Boolean);
+  const storeLd = [
+    {
+      "@type": "OnlineStore",
+      "@id": `${origin}/#store`,
+      name: site.name,
+      url: `${origin}/`,
+      ...(site.logo ? { logo: absUrl(origin, site.logo) } : {}),
+      ...(site.phone ? { telephone: site.phone } : {}),
+      ...(site.address
+        ? {
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: site.address,
+              addressCountry: "BD",
+            },
+          }
+        : {}),
+      ...(sameAs.length ? { sameAs } : {}),
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${origin}/#website`,
+      name: site.name,
+      url: `${origin}/`,
+      inLanguage: "bn-BD",
+      publisher: { "@id": `${origin}/#store` },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: { "@type": "EntryPoint", urlTemplate: `${origin}/search?q={search_term_string}` },
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ];
   // হিরোতে তিনটি আলাদা ক্যাটাগরির ছবি
   const seen = new Set<string>();
   const heroImages = [...data.featured, ...data.latest]
@@ -31,6 +75,7 @@ async function Home() {
 
   return (
     <div className="mx-auto max-w-6xl md:px-4">
+      <JsonLd data={storeLd} />
       {site.banner ? (
         <Banner
           name={site.name}
@@ -55,7 +100,12 @@ async function Home() {
                   <span className="bg-shelf ring-brand/40 mx-auto block aspect-square w-full overflow-hidden rounded-full group-focus-visible:ring-3">
                     {covers[c.slug] ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={covers[c.slug]!} alt="" className="size-full object-cover" />
+                      <img
+                        src={imgAt(covers[c.slug]!, 240)}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
                     ) : null}
                   </span>
                   <span className="group-hover:text-brand mt-2 block text-sm font-medium">
@@ -106,7 +156,12 @@ function TextHero({ site, heroImages }: { site: Site; heroImages: HeroProduct[] 
               className={`bg-shelf overflow-hidden rounded-2xl ${i === 0 ? "row-span-2" : ""}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image!} alt={p.nameBn || p.name} className="size-full object-cover" />
+              <img
+                {...responsive(p.image!, "(min-width: 768px) 300px, 50vw", 800)}
+                alt={p.nameBn || p.name}
+                fetchPriority="high"
+                className="size-full object-cover"
+              />
             </Link>
           ))}
         </div>
@@ -158,9 +213,20 @@ function Banner({
         className="focus-visible:ring-brand/40 block overflow-hidden outline-none focus-visible:ring-3 md:rounded-2xl"
       >
         <picture>
-          {mobile ? <source media="(max-width: 767px)" srcSet={mobile} /> : null}
+          {mobile ? (
+            <source
+              media="(max-width: 767px)"
+              srcSet={responsive(mobile, "100vw").srcSet ?? mobile}
+              sizes="100vw"
+            />
+          ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={banner} alt={name} className="block h-auto w-full" fetchPriority="high" />
+          <img
+            {...responsive(banner, "(min-width: 1152px) 1152px, 100vw")}
+            alt={name}
+            className="block h-auto w-full"
+            fetchPriority="high"
+          />
         </picture>
       </Link>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 md:px-0">
