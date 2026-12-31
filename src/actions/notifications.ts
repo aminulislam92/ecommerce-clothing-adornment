@@ -22,12 +22,16 @@ const me = async () => {
   return u && u.role === "CUSTOMER" ? u : null;
 };
 
-/** বেলের জন্য — না-পড়া সংখ্যা আর শেষ কয়েকটা; লগইন না থাকলে (বা স্টাফ হলে) null */
-export async function myNotifications(
-  limit = 8,
-): Promise<{ unread: number; items: NotifItem[] } | null> {
-  const user = await me();
-  if (!user) return null;
+export type BellData =
+  | { who: "customer"; unread: number; items: NotifItem[] }
+  | { who: "guest" | "staff"; unread: 0; items: [] };
+
+/** বেলের জন্য — না-পড়া সংখ্যা আর শেষ কয়েকটা; অতিথি বা স্টাফ হলে শুধু কে, সেটা */
+export async function myNotifications(limit = 8): Promise<BellData> {
+  const u = await getCurrentUser();
+  if (!u) return { who: "guest", unread: 0, items: [] };
+  if (u.role !== "CUSTOMER") return { who: "staff", unread: 0, items: [] };
+  const user = u;
   const take = Math.min(Math.max(Number(limit) || 8, 1), 50);
   const [unread, rows] = await Promise.all([
     prisma.customerNotification.count({ where: { userId: user.id, readAt: null } }),
@@ -38,6 +42,7 @@ export async function myNotifications(
     }),
   ]);
   return {
+    who: "customer",
     unread,
     items: rows.map((r) => ({
       id: r.id,

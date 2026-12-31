@@ -8,6 +8,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   myNotifications,
+  type BellData,
   type NotifItem,
 } from "@/actions/notifications";
 import { toBnDigits } from "@/lib/format";
@@ -21,10 +22,11 @@ export const notifTime = new Intl.DateTimeFormat("bn-BD", {
   timeZone: "Asia/Dhaka",
 });
 
-// দোকানের হেডারে কাস্টমারের বেল — লগইন থাকলে দেখায়।
+// দোকানের হেডারে বেল — সবার জন্য দেখায়। কাস্টমার: নোটিফিকেশন; অতিথি: লগইন করতে বলে;
+// অ্যাডমিন/স্টাফ: এটা কাস্টমারদের, অ্যাডমিনের বেলের লিংক।
 // ডেস্কটপে চাপলে ছোট তালিকা, মোবাইলে পুরো পাতা। পাতা খোলা থাকলে প্রতি মিনিটে নতুন আছে কিনা।
 export function NotificationBell() {
-  const [data, setData] = useState<{ unread: number; items: NotifItem[] } | null>(null);
+  const [data, setData] = useState<BellData | null>(null);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -63,13 +65,16 @@ export function NotificationBell() {
     };
   }, [open]);
 
-  if (!data) return null;
-  const { unread, items } = data;
+  // তথ্য আসার আগেও বেল দেখায় (জায়গা নড়ে না)
+  const who = data?.who ?? "guest";
+  const unread = data?.unread ?? 0;
+  const items = data?.items ?? [];
 
   const readOne = (id: string) => {
     setData((d) =>
-      d
+      d?.who === "customer"
         ? {
+            ...d,
             unread: Math.max(0, d.unread - (d.items.find((i) => i.id === id && !i.read) ? 1 : 0)),
             items: d.items.map((i) => (i.id === id ? { ...i, read: true } : i)),
           }
@@ -89,7 +94,8 @@ export function NotificationBell() {
           if (window.matchMedia("(min-width: 768px)").matches) {
             setOpen((o) => !o);
             if (!open) load();
-          } else router.push("/account/notifications");
+          } else if (who === "customer") router.push("/account/notifications");
+          else setOpen((o) => !o);
         }}
         className="relative grid size-10 place-items-center rounded-full"
       >
@@ -114,7 +120,9 @@ export function NotificationBell() {
                 className="text-brand text-sm font-medium"
                 onClick={() => {
                   setData((d) =>
-                    d ? { unread: 0, items: d.items.map((i) => ({ ...i, read: true })) } : d,
+                    d?.who === "customer"
+                      ? { ...d, unread: 0, items: d.items.map((i) => ({ ...i, read: true })) }
+                      : d,
                   );
                   void markAllNotificationsRead();
                 }}
@@ -123,7 +131,33 @@ export function NotificationBell() {
               </button>
             ) : null}
           </div>
-          {items.length ? (
+          {who === "guest" ? (
+            <div className="grid gap-3 px-4 py-6 text-center">
+              <p className="text-muted-foreground text-sm">
+                লগইন করলে অর্ডারের খবর, পছন্দের পণ্যের দাম কমা বা আবার স্টকে আসার খবর এখানে পাবেন।
+              </p>
+              <Link
+                href="/login?callbackUrl=%2Faccount%2Fnotifications"
+                onClick={() => setOpen(false)}
+                className="bg-brand text-brand-ink justify-self-center rounded-full px-5 py-2 text-sm font-medium"
+              >
+                লগইন করুন
+              </Link>
+            </div>
+          ) : who === "staff" ? (
+            <div className="grid gap-3 px-4 py-6 text-center">
+              <p className="text-muted-foreground text-sm">
+                এই বেল কাস্টমারদের জন্য। আপনার (দোকানের) নোটিফিকেশন অ্যাডমিনের বেলে আসে।
+              </p>
+              <Link
+                href="/admin/alerts"
+                onClick={() => setOpen(false)}
+                className="text-brand justify-self-center text-sm font-medium"
+              >
+                অ্যাডমিনের নোটিফিকেশন দেখুন
+              </Link>
+            </div>
+          ) : items.length ? (
             <ul className="max-h-[60vh] divide-y overflow-y-auto">
               {items.map((n) => (
                 <li key={n.id}>
@@ -136,13 +170,15 @@ export function NotificationBell() {
               এখনো কোনো নোটিফিকেশন নেই। অর্ডারের খবর, পছন্দের পণ্যের দাম কমা — সব এখানে আসবে।
             </p>
           )}
-          <Link
-            href="/account/notifications"
-            onClick={() => setOpen(false)}
-            className="hover:bg-muted block border-t px-4 py-2.5 text-center text-sm font-medium"
-          >
-            সব নোটিফিকেশন ও সেটিংস
-          </Link>
+          {who === "customer" ? (
+            <Link
+              href="/account/notifications"
+              onClick={() => setOpen(false)}
+              className="hover:bg-muted block border-t px-4 py-2.5 text-center text-sm font-medium"
+            >
+              সব নোটিফিকেশন ও সেটিংস
+            </Link>
+          ) : null}
         </div>
       ) : null}
     </div>
